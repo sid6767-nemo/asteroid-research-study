@@ -28,7 +28,17 @@
     },
     "8": {
       "n": 5,
-      "snr": 8.0
+      "snr": 8.0,
+      "fixed": [
+        [
+          5.0,
+          "borderline"
+        ],
+        [
+          3.0,
+          "below_noise"
+        ]
+      ]
     }
   },
   "snr_spread": [
@@ -47,6 +57,7 @@
       "asteroids": [
         {
           "id": 1,
+          "tier": "regular",
           "snr_per_frame": 27.8,
           "snr_stacked_4_frames": 55.6,
           "motion_px_per_frame": [
@@ -74,6 +85,7 @@
         },
         {
           "id": 2,
+          "tier": "regular",
           "snr_per_frame": 23.02,
           "snr_stacked_4_frames": 46.04,
           "motion_px_per_frame": [
@@ -101,6 +113,7 @@
         },
         {
           "id": 3,
+          "tier": "regular",
           "snr_per_frame": 28.4,
           "snr_stacked_4_frames": 56.8,
           "motion_px_per_frame": [
@@ -128,6 +141,7 @@
         },
         {
           "id": 4,
+          "tier": "regular",
           "snr_per_frame": 23.19,
           "snr_stacked_4_frames": 46.37,
           "motion_px_per_frame": [
@@ -155,6 +169,7 @@
         },
         {
           "id": 5,
+          "tier": "regular",
           "snr_per_frame": 24.24,
           "snr_stacked_4_frames": 48.48,
           "motion_px_per_frame": [
@@ -182,6 +197,7 @@
         },
         {
           "id": 6,
+          "tier": "regular",
           "snr_per_frame": 23.36,
           "snr_stacked_4_frames": 46.72,
           "motion_px_per_frame": [
@@ -229,6 +245,7 @@
       "asteroids": [
         {
           "id": 1,
+          "tier": "regular",
           "snr_per_frame": 18.13,
           "snr_stacked_4_frames": 36.27,
           "motion_px_per_frame": [
@@ -256,6 +273,7 @@
         },
         {
           "id": 2,
+          "tier": "regular",
           "snr_per_frame": 15.64,
           "snr_stacked_4_frames": 31.29,
           "motion_px_per_frame": [
@@ -283,6 +301,7 @@
         },
         {
           "id": 3,
+          "tier": "regular",
           "snr_per_frame": 16.43,
           "snr_stacked_4_frames": 32.87,
           "motion_px_per_frame": [
@@ -310,6 +329,7 @@
         },
         {
           "id": 4,
+          "tier": "regular",
           "snr_per_frame": 17.79,
           "snr_stacked_4_frames": 35.58,
           "motion_px_per_frame": [
@@ -379,6 +399,7 @@
       "asteroids": [
         {
           "id": 1,
+          "tier": "regular",
           "snr_per_frame": 13.14,
           "snr_stacked_4_frames": 26.27,
           "motion_px_per_frame": [
@@ -406,6 +427,7 @@
         },
         {
           "id": 2,
+          "tier": "regular",
           "snr_per_frame": 13.5,
           "snr_stacked_4_frames": 27.01,
           "motion_px_per_frame": [
@@ -433,6 +455,7 @@
         },
         {
           "id": 3,
+          "tier": "regular",
           "snr_per_frame": 12.64,
           "snr_stacked_4_frames": 25.28,
           "motion_px_per_frame": [
@@ -460,6 +483,7 @@
         },
         {
           "id": 4,
+          "tier": "regular",
           "snr_per_frame": 11.22,
           "snr_stacked_4_frames": 22.45,
           "motion_px_per_frame": [
@@ -487,6 +511,7 @@
         },
         {
           "id": 5,
+          "tier": "regular",
           "snr_per_frame": 13.96,
           "snr_stacked_4_frames": 27.92,
           "motion_px_per_frame": [
@@ -514,6 +539,7 @@
         },
         {
           "id": 6,
+          "tier": "regular",
           "snr_per_frame": 13.76,
           "snr_stacked_4_frames": 27.52,
           "motion_px_per_frame": [
@@ -541,6 +567,7 @@
         },
         {
           "id": 7,
+          "tier": "regular",
           "snr_per_frame": 12.78,
           "snr_stacked_4_frames": 25.56,
           "motion_px_per_frame": [
@@ -628,6 +655,7 @@
       "asteroids": [
         {
           "id": 1,
+          "tier": "regular",
           "snr_per_frame": 11.0,
           "snr_stacked_4_frames": 22.0,
           "motion_px_per_frame": [
@@ -655,6 +683,7 @@
         },
         {
           "id": 2,
+          "tier": "regular",
           "snr_per_frame": 10.36,
           "snr_stacked_4_frames": 20.73,
           "motion_px_per_frame": [
@@ -682,6 +711,7 @@
         },
         {
           "id": 3,
+          "tier": "regular",
           "snr_per_frame": 8.63,
           "snr_stacked_4_frames": 17.27,
           "motion_px_per_frame": [
@@ -729,8 +759,9 @@
       "asteroids": [
         {
           "id": 1,
-          "snr_per_frame": 7.74,
-          "snr_stacked_4_frames": 15.47,
+          "tier": "regular",
+          "snr_per_frame": 7.93,
+          "snr_stacked_4_frames": 15.87,
           "motion_px_per_frame": [
             3.374,
             2.513
@@ -756,8 +787,9 @@
         },
         {
           "id": 2,
-          "snr_per_frame": 7.53,
-          "snr_stacked_4_frames": 15.05,
+          "tier": "regular",
+          "snr_per_frame": 7.72,
+          "snr_stacked_4_frames": 15.44,
           "motion_px_per_frame": [
             -1.499,
             5.339
@@ -783,8 +815,9 @@
         },
         {
           "id": 3,
-          "snr_per_frame": 8.14,
-          "snr_stacked_4_frames": 16.29,
+          "tier": "regular",
+          "snr_per_frame": 8.35,
+          "snr_stacked_4_frames": 16.7,
           "motion_px_per_frame": [
             2.79,
             -0.375
@@ -810,8 +843,9 @@
         },
         {
           "id": 4,
-          "snr_per_frame": 9.52,
-          "snr_stacked_4_frames": 19.05,
+          "tier": "borderline",
+          "snr_per_frame": 5.0,
+          "snr_stacked_4_frames": 10.0,
           "motion_px_per_frame": [
             1.603,
             2.275
@@ -837,8 +871,9 @@
         },
         {
           "id": 5,
-          "snr_per_frame": 7.07,
-          "snr_stacked_4_frames": 14.14,
+          "tier": "below_noise",
+          "snr_per_frame": 3.0,
+          "snr_stacked_4_frames": 6.0,
           "motion_px_per_frame": [
             1.158,
             -2.711
@@ -884,6 +919,7 @@
       "asteroids": [
         {
           "id": 1,
+          "tier": "regular",
           "snr_per_frame": 27.8,
           "snr_stacked_4_frames": 55.6,
           "motion_px_per_frame": [
@@ -911,6 +947,7 @@
         },
         {
           "id": 2,
+          "tier": "regular",
           "snr_per_frame": 23.02,
           "snr_stacked_4_frames": 46.04,
           "motion_px_per_frame": [
@@ -938,6 +975,7 @@
         },
         {
           "id": 3,
+          "tier": "regular",
           "snr_per_frame": 28.4,
           "snr_stacked_4_frames": 56.8,
           "motion_px_per_frame": [
@@ -965,6 +1003,7 @@
         },
         {
           "id": 4,
+          "tier": "regular",
           "snr_per_frame": 23.19,
           "snr_stacked_4_frames": 46.37,
           "motion_px_per_frame": [
@@ -992,6 +1031,7 @@
         },
         {
           "id": 5,
+          "tier": "regular",
           "snr_per_frame": 24.24,
           "snr_stacked_4_frames": 48.48,
           "motion_px_per_frame": [
@@ -1019,6 +1059,7 @@
         },
         {
           "id": 6,
+          "tier": "regular",
           "snr_per_frame": 23.36,
           "snr_stacked_4_frames": 46.72,
           "motion_px_per_frame": [
@@ -1066,6 +1107,7 @@
       "asteroids": [
         {
           "id": 1,
+          "tier": "regular",
           "snr_per_frame": 18.13,
           "snr_stacked_4_frames": 36.27,
           "motion_px_per_frame": [
@@ -1093,6 +1135,7 @@
         },
         {
           "id": 2,
+          "tier": "regular",
           "snr_per_frame": 15.64,
           "snr_stacked_4_frames": 31.29,
           "motion_px_per_frame": [
@@ -1120,6 +1163,7 @@
         },
         {
           "id": 3,
+          "tier": "regular",
           "snr_per_frame": 16.43,
           "snr_stacked_4_frames": 32.87,
           "motion_px_per_frame": [
@@ -1147,6 +1191,7 @@
         },
         {
           "id": 4,
+          "tier": "regular",
           "snr_per_frame": 17.79,
           "snr_stacked_4_frames": 35.58,
           "motion_px_per_frame": [
@@ -1214,6 +1259,7 @@
       "asteroids": [
         {
           "id": 1,
+          "tier": "regular",
           "snr_per_frame": 13.14,
           "snr_stacked_4_frames": 26.27,
           "motion_px_per_frame": [
@@ -1241,6 +1287,7 @@
         },
         {
           "id": 2,
+          "tier": "regular",
           "snr_per_frame": 13.5,
           "snr_stacked_4_frames": 27.01,
           "motion_px_per_frame": [
@@ -1268,6 +1315,7 @@
         },
         {
           "id": 3,
+          "tier": "regular",
           "snr_per_frame": 12.64,
           "snr_stacked_4_frames": 25.28,
           "motion_px_per_frame": [
@@ -1295,6 +1343,7 @@
         },
         {
           "id": 4,
+          "tier": "regular",
           "snr_per_frame": 11.22,
           "snr_stacked_4_frames": 22.45,
           "motion_px_per_frame": [
@@ -1322,6 +1371,7 @@
         },
         {
           "id": 5,
+          "tier": "regular",
           "snr_per_frame": 13.96,
           "snr_stacked_4_frames": 27.92,
           "motion_px_per_frame": [
@@ -1349,6 +1399,7 @@
         },
         {
           "id": 6,
+          "tier": "regular",
           "snr_per_frame": 13.76,
           "snr_stacked_4_frames": 27.52,
           "motion_px_per_frame": [
@@ -1376,6 +1427,7 @@
         },
         {
           "id": 7,
+          "tier": "regular",
           "snr_per_frame": 12.78,
           "snr_stacked_4_frames": 25.56,
           "motion_px_per_frame": [
@@ -1464,6 +1516,7 @@
       "asteroids": [
         {
           "id": 1,
+          "tier": "regular",
           "snr_per_frame": 11.0,
           "snr_stacked_4_frames": 22.0,
           "motion_px_per_frame": [
@@ -1491,6 +1544,7 @@
         },
         {
           "id": 2,
+          "tier": "regular",
           "snr_per_frame": 10.36,
           "snr_stacked_4_frames": 20.73,
           "motion_px_per_frame": [
@@ -1518,6 +1572,7 @@
         },
         {
           "id": 3,
+          "tier": "regular",
           "snr_per_frame": 8.63,
           "snr_stacked_4_frames": 17.27,
           "motion_px_per_frame": [
@@ -1565,8 +1620,9 @@
       "asteroids": [
         {
           "id": 1,
-          "snr_per_frame": 7.74,
-          "snr_stacked_4_frames": 15.47,
+          "tier": "regular",
+          "snr_per_frame": 7.93,
+          "snr_stacked_4_frames": 15.87,
           "motion_px_per_frame": [
             3.545,
             -1.226
@@ -1592,8 +1648,9 @@
         },
         {
           "id": 2,
-          "snr_per_frame": 7.53,
-          "snr_stacked_4_frames": 15.05,
+          "tier": "regular",
+          "snr_per_frame": 7.72,
+          "snr_stacked_4_frames": 15.44,
           "motion_px_per_frame": [
             -2.31,
             2.275
@@ -1619,8 +1676,9 @@
         },
         {
           "id": 3,
-          "snr_per_frame": 8.14,
-          "snr_stacked_4_frames": 16.29,
+          "tier": "regular",
+          "snr_per_frame": 8.35,
+          "snr_stacked_4_frames": 16.7,
           "motion_px_per_frame": [
             3.103,
             2.477
@@ -1646,8 +1704,9 @@
         },
         {
           "id": 4,
-          "snr_per_frame": 9.52,
-          "snr_stacked_4_frames": 19.05,
+          "tier": "borderline",
+          "snr_per_frame": 5.0,
+          "snr_stacked_4_frames": 10.0,
           "motion_px_per_frame": [
             3.101,
             -3.702
@@ -1673,8 +1732,9 @@
         },
         {
           "id": 5,
-          "snr_per_frame": 7.07,
-          "snr_stacked_4_frames": 14.14,
+          "tier": "below_noise",
+          "snr_per_frame": 3.0,
+          "snr_stacked_4_frames": 6.0,
           "motion_px_per_frame": [
             -3.509,
             1.111
@@ -1720,6 +1780,7 @@
       "asteroids": [
         {
           "id": 1,
+          "tier": "regular",
           "snr_per_frame": 27.8,
           "snr_stacked_4_frames": 55.6,
           "motion_px_per_frame": [
@@ -1747,6 +1808,7 @@
         },
         {
           "id": 2,
+          "tier": "regular",
           "snr_per_frame": 23.02,
           "snr_stacked_4_frames": 46.04,
           "motion_px_per_frame": [
@@ -1774,6 +1836,7 @@
         },
         {
           "id": 3,
+          "tier": "regular",
           "snr_per_frame": 28.4,
           "snr_stacked_4_frames": 56.8,
           "motion_px_per_frame": [
@@ -1801,6 +1864,7 @@
         },
         {
           "id": 4,
+          "tier": "regular",
           "snr_per_frame": 23.19,
           "snr_stacked_4_frames": 46.37,
           "motion_px_per_frame": [
@@ -1828,6 +1892,7 @@
         },
         {
           "id": 5,
+          "tier": "regular",
           "snr_per_frame": 24.24,
           "snr_stacked_4_frames": 48.48,
           "motion_px_per_frame": [
@@ -1855,6 +1920,7 @@
         },
         {
           "id": 6,
+          "tier": "regular",
           "snr_per_frame": 23.36,
           "snr_stacked_4_frames": 46.72,
           "motion_px_per_frame": [
@@ -1903,6 +1969,7 @@
       "asteroids": [
         {
           "id": 1,
+          "tier": "regular",
           "snr_per_frame": 18.13,
           "snr_stacked_4_frames": 36.27,
           "motion_px_per_frame": [
@@ -1930,6 +1997,7 @@
         },
         {
           "id": 2,
+          "tier": "regular",
           "snr_per_frame": 15.64,
           "snr_stacked_4_frames": 31.29,
           "motion_px_per_frame": [
@@ -1957,6 +2025,7 @@
         },
         {
           "id": 3,
+          "tier": "regular",
           "snr_per_frame": 16.43,
           "snr_stacked_4_frames": 32.87,
           "motion_px_per_frame": [
@@ -1984,6 +2053,7 @@
         },
         {
           "id": 4,
+          "tier": "regular",
           "snr_per_frame": 17.79,
           "snr_stacked_4_frames": 35.58,
           "motion_px_per_frame": [
@@ -2053,6 +2123,7 @@
       "asteroids": [
         {
           "id": 1,
+          "tier": "regular",
           "snr_per_frame": 13.14,
           "snr_stacked_4_frames": 26.27,
           "motion_px_per_frame": [
@@ -2080,6 +2151,7 @@
         },
         {
           "id": 2,
+          "tier": "regular",
           "snr_per_frame": 13.5,
           "snr_stacked_4_frames": 27.01,
           "motion_px_per_frame": [
@@ -2107,6 +2179,7 @@
         },
         {
           "id": 3,
+          "tier": "regular",
           "snr_per_frame": 12.64,
           "snr_stacked_4_frames": 25.28,
           "motion_px_per_frame": [
@@ -2134,6 +2207,7 @@
         },
         {
           "id": 4,
+          "tier": "regular",
           "snr_per_frame": 11.22,
           "snr_stacked_4_frames": 22.45,
           "motion_px_per_frame": [
@@ -2161,6 +2235,7 @@
         },
         {
           "id": 5,
+          "tier": "regular",
           "snr_per_frame": 13.96,
           "snr_stacked_4_frames": 27.92,
           "motion_px_per_frame": [
@@ -2188,6 +2263,7 @@
         },
         {
           "id": 6,
+          "tier": "regular",
           "snr_per_frame": 13.76,
           "snr_stacked_4_frames": 27.52,
           "motion_px_per_frame": [
@@ -2215,6 +2291,7 @@
         },
         {
           "id": 7,
+          "tier": "regular",
           "snr_per_frame": 12.78,
           "snr_stacked_4_frames": 25.56,
           "motion_px_per_frame": [
@@ -2305,6 +2382,7 @@
       "asteroids": [
         {
           "id": 1,
+          "tier": "regular",
           "snr_per_frame": 11.0,
           "snr_stacked_4_frames": 22.0,
           "motion_px_per_frame": [
@@ -2332,6 +2410,7 @@
         },
         {
           "id": 2,
+          "tier": "regular",
           "snr_per_frame": 10.36,
           "snr_stacked_4_frames": 20.73,
           "motion_px_per_frame": [
@@ -2359,6 +2438,7 @@
         },
         {
           "id": 3,
+          "tier": "regular",
           "snr_per_frame": 8.63,
           "snr_stacked_4_frames": 17.27,
           "motion_px_per_frame": [
@@ -2407,8 +2487,9 @@
       "asteroids": [
         {
           "id": 1,
-          "snr_per_frame": 7.74,
-          "snr_stacked_4_frames": 15.47,
+          "tier": "regular",
+          "snr_per_frame": 7.93,
+          "snr_stacked_4_frames": 15.87,
           "motion_px_per_frame": [
             -3.794,
             0.389
@@ -2434,8 +2515,9 @@
         },
         {
           "id": 2,
-          "snr_per_frame": 7.53,
-          "snr_stacked_4_frames": 15.05,
+          "tier": "regular",
+          "snr_per_frame": 7.72,
+          "snr_stacked_4_frames": 15.44,
           "motion_px_per_frame": [
             1.615,
             2.605
@@ -2461,8 +2543,9 @@
         },
         {
           "id": 3,
-          "snr_per_frame": 8.14,
-          "snr_stacked_4_frames": 16.29,
+          "tier": "regular",
+          "snr_per_frame": 8.35,
+          "snr_stacked_4_frames": 16.7,
           "motion_px_per_frame": [
             -4.635,
             -3.388
@@ -2488,8 +2571,9 @@
         },
         {
           "id": 4,
-          "snr_per_frame": 9.52,
-          "snr_stacked_4_frames": 19.05,
+          "tier": "borderline",
+          "snr_per_frame": 5.0,
+          "snr_stacked_4_frames": 10.0,
           "motion_px_per_frame": [
             -3.527,
             -2.087
@@ -2515,8 +2599,9 @@
         },
         {
           "id": 5,
-          "snr_per_frame": 7.07,
-          "snr_stacked_4_frames": 14.14,
+          "tier": "below_noise",
+          "snr_per_frame": 3.0,
+          "snr_stacked_4_frames": 6.0,
           "motion_px_per_frame": [
             -4.475,
             -0.183
@@ -2562,6 +2647,7 @@
       "asteroids": [
         {
           "id": 1,
+          "tier": "regular",
           "snr_per_frame": 27.8,
           "snr_stacked_4_frames": 55.6,
           "motion_px_per_frame": [
@@ -2589,6 +2675,7 @@
         },
         {
           "id": 2,
+          "tier": "regular",
           "snr_per_frame": 23.02,
           "snr_stacked_4_frames": 46.04,
           "motion_px_per_frame": [
@@ -2616,6 +2703,7 @@
         },
         {
           "id": 3,
+          "tier": "regular",
           "snr_per_frame": 28.4,
           "snr_stacked_4_frames": 56.8,
           "motion_px_per_frame": [
@@ -2643,6 +2731,7 @@
         },
         {
           "id": 4,
+          "tier": "regular",
           "snr_per_frame": 23.19,
           "snr_stacked_4_frames": 46.37,
           "motion_px_per_frame": [
@@ -2670,6 +2759,7 @@
         },
         {
           "id": 5,
+          "tier": "regular",
           "snr_per_frame": 24.24,
           "snr_stacked_4_frames": 48.48,
           "motion_px_per_frame": [
@@ -2697,6 +2787,7 @@
         },
         {
           "id": 6,
+          "tier": "regular",
           "snr_per_frame": 23.36,
           "snr_stacked_4_frames": 46.72,
           "motion_px_per_frame": [
@@ -2745,6 +2836,7 @@
       "asteroids": [
         {
           "id": 1,
+          "tier": "regular",
           "snr_per_frame": 18.13,
           "snr_stacked_4_frames": 36.27,
           "motion_px_per_frame": [
@@ -2772,6 +2864,7 @@
         },
         {
           "id": 2,
+          "tier": "regular",
           "snr_per_frame": 15.64,
           "snr_stacked_4_frames": 31.29,
           "motion_px_per_frame": [
@@ -2799,6 +2892,7 @@
         },
         {
           "id": 3,
+          "tier": "regular",
           "snr_per_frame": 16.43,
           "snr_stacked_4_frames": 32.87,
           "motion_px_per_frame": [
@@ -2826,6 +2920,7 @@
         },
         {
           "id": 4,
+          "tier": "regular",
           "snr_per_frame": 17.79,
           "snr_stacked_4_frames": 35.58,
           "motion_px_per_frame": [
@@ -2893,6 +2988,7 @@
       "asteroids": [
         {
           "id": 1,
+          "tier": "regular",
           "snr_per_frame": 13.14,
           "snr_stacked_4_frames": 26.27,
           "motion_px_per_frame": [
@@ -2920,6 +3016,7 @@
         },
         {
           "id": 2,
+          "tier": "regular",
           "snr_per_frame": 13.5,
           "snr_stacked_4_frames": 27.01,
           "motion_px_per_frame": [
@@ -2947,6 +3044,7 @@
         },
         {
           "id": 3,
+          "tier": "regular",
           "snr_per_frame": 12.64,
           "snr_stacked_4_frames": 25.28,
           "motion_px_per_frame": [
@@ -2974,6 +3072,7 @@
         },
         {
           "id": 4,
+          "tier": "regular",
           "snr_per_frame": 11.22,
           "snr_stacked_4_frames": 22.45,
           "motion_px_per_frame": [
@@ -3001,6 +3100,7 @@
         },
         {
           "id": 5,
+          "tier": "regular",
           "snr_per_frame": 13.96,
           "snr_stacked_4_frames": 27.92,
           "motion_px_per_frame": [
@@ -3028,6 +3128,7 @@
         },
         {
           "id": 6,
+          "tier": "regular",
           "snr_per_frame": 13.76,
           "snr_stacked_4_frames": 27.52,
           "motion_px_per_frame": [
@@ -3055,6 +3156,7 @@
         },
         {
           "id": 7,
+          "tier": "regular",
           "snr_per_frame": 12.78,
           "snr_stacked_4_frames": 25.56,
           "motion_px_per_frame": [
@@ -3143,6 +3245,7 @@
       "asteroids": [
         {
           "id": 1,
+          "tier": "regular",
           "snr_per_frame": 11.0,
           "snr_stacked_4_frames": 22.0,
           "motion_px_per_frame": [
@@ -3170,6 +3273,7 @@
         },
         {
           "id": 2,
+          "tier": "regular",
           "snr_per_frame": 10.36,
           "snr_stacked_4_frames": 20.73,
           "motion_px_per_frame": [
@@ -3197,6 +3301,7 @@
         },
         {
           "id": 3,
+          "tier": "regular",
           "snr_per_frame": 8.63,
           "snr_stacked_4_frames": 17.27,
           "motion_px_per_frame": [
@@ -3244,8 +3349,9 @@
       "asteroids": [
         {
           "id": 1,
-          "snr_per_frame": 7.74,
-          "snr_stacked_4_frames": 15.47,
+          "tier": "regular",
+          "snr_per_frame": 7.93,
+          "snr_stacked_4_frames": 15.87,
           "motion_px_per_frame": [
             0.309,
             4.459
@@ -3271,8 +3377,9 @@
         },
         {
           "id": 2,
-          "snr_per_frame": 7.53,
-          "snr_stacked_4_frames": 15.05,
+          "tier": "regular",
+          "snr_per_frame": 7.72,
+          "snr_stacked_4_frames": 15.44,
           "motion_px_per_frame": [
             -4.25,
             1.843
@@ -3298,8 +3405,9 @@
         },
         {
           "id": 3,
-          "snr_per_frame": 8.14,
-          "snr_stacked_4_frames": 16.29,
+          "tier": "regular",
+          "snr_per_frame": 8.35,
+          "snr_stacked_4_frames": 16.7,
           "motion_px_per_frame": [
             1.136,
             3.539
@@ -3325,8 +3433,9 @@
         },
         {
           "id": 4,
-          "snr_per_frame": 9.52,
-          "snr_stacked_4_frames": 19.05,
+          "tier": "borderline",
+          "snr_per_frame": 5.0,
+          "snr_stacked_4_frames": 10.0,
           "motion_px_per_frame": [
             4.04,
             -3.55
@@ -3352,8 +3461,9 @@
         },
         {
           "id": 5,
-          "snr_per_frame": 7.07,
-          "snr_stacked_4_frames": 14.14,
+          "tier": "below_noise",
+          "snr_per_frame": 3.0,
+          "snr_stacked_4_frames": 6.0,
           "motion_px_per_frame": [
             -1.304,
             3.243

@@ -27,12 +27,30 @@ drawn fresh per method, so an answer cannot be carried between methods.
 | 5    | control   | –                         | –              |
 | 6    | control   | –                         | –              |
 | 7    | 3         | 10 sigma                  | ~1.5           |
-| 8    | 5         | 8 sigma                   | ~1.0           |
+| 8    | 5         | 3 at 8 sigma, plus 5 and 3 sigma | ~0.9 (the 3 ordinary) |
 
 Within a field each asteroid is 0.85-1.15x the mean, rescaled so the mean is
 exact. The set of brightnesses depends on the test number only, so it is the
 same in every method. Tracks keep 45 px from one another and 18 px from bright
 stars at every frame. 25 asteroids per method, 100 in total.
+
+**Test 8 is a stress test.** Of its five asteroids, three are ordinary and two
+are planted at the edge of what the score can separate from noise: one
+*borderline* (5 sigma) and one *below noise* (3 sigma). They are fixed values,
+not drawn, so every method faces exactly the same two, and the results screen
+labels them. Measured with `sonify.js`:
+
+| method | borderline 5 sigma | below noise 3 sigma |
+|--------|--------------------|---------------------|
+| conventional | 0.58 (gate open) | 0.15 (refused) |
+| sid          | 0.38 (gate open) | 0.12 (refused) |
+| blink        | 0.37 (gate open) | 0.25 (refused) |
+| automatic    | 0.67 (gate open) | 0.03 (refused) |
+
+Two of the four borderline asteroids clear the 0.35 floor by under 0.03, so
+treat that one as a coin flip. The 3 sigma ones are refused every time, which
+is the intent. Shift-and-stack gains a factor of 2, so stacked they sit at 10
+and 6 sigma: the one place where stacking should beat a single-frame method.
 
 Strength is **matched-filter significance**, the quantity the pipeline thresholds
 (`DAOStarFinder(threshold=5.0*std)`). It is not aperture SNR: a matched filter
@@ -49,11 +67,30 @@ Scoring the real PNGs with `sonify.js`, mean score over each test's asteroids:
 | 2    | 3.04 | 3.35 | 3.07 | 3.03 |
 | 4    | 2.07 | 1.84 | 1.91 | 2.31 |
 | 7    | 1.46 | 1.42 | 1.61 | 1.57 |
-| 8    | 0.92 | 0.82 | 1.22 | 1.02 |
+| 8 (3 ordinary) | 0.96 | 0.82 | 1.02 | 0.92 |
 
 Strength is identical by construction; the spread is just where the asteroids
-landed and the noise drawn. All 100 asteroids clear the 0.35 floor
-(weakest: 0.60, test 8).
+landed and the noise drawn. 96 of the 100 asteroids clear the 0.35 floor; the
+four that do not are test 8's below-noise ones, by design. The weakest
+ordinary asteroid scores 0.51.
+
+## How loud is the noise?
+
+Score at 360 random sky points on the control fields (no asteroid anywhere):
+
+| | score |
+|---|---|
+| exactly zero | 56% of points |
+| median | 0 |
+| 90th percentile | 0.11 |
+| 95th percentile | 0.13 |
+| 99th percentile | 0.20 |
+| max | 0.26 |
+| above the 0.35 floor | 0 of 360 |
+
+Most of the sky scores nothing, and the loudest 1% reaches 0.2. That is the same
+band as a 2-3 sigma asteroid (0.13-0.22), which is why those cannot be told
+apart from noise: they are not quiet, they are inside the noise's top tail.
 
 ## Calibration: what does a score mean?
 

@@ -50,6 +50,10 @@ const FIELD_PX = 512;            // generated frame size, for coordinate maths
 const MATCH_RADIUS_PX = 18;      // how near a mark must be to count as a hit
 const DEFAULT_SECONDS = 120;
 
+// Asteroids planted at the edge of detectability are labelled in the results,
+// so a miss on one is read as the method's limit rather than as an error.
+const TIER_LABEL = { borderline: "borderline", below_noise: "below noise" };
+
 // Ground truth is fetched only when a participant asks for results, so it is
 // not sitting in memory while they are still working. This is a deterrent,
 // not security: anything the browser can fetch, a determined participant can
@@ -444,7 +448,7 @@ function bindWorkspace(slug, testIndex) {
 
     const rows = asteroids.map((a) => `
       <li class="${a.found ? "is-found" : "is-missed"}">
-        <span>Asteroid ${a.id}</span>
+        <span>Asteroid ${a.id}${TIER_LABEL[a.tier] ? ` · ${TIER_LABEL[a.tier]}` : ""}</span>
         <span>${a.snr_per_frame}σ</span>
         <b>${a.found ? "found" : "missed"}</b>
       </li>`).join("");

@@ -51,14 +51,17 @@ MARGIN = 46                # keep sources clear of the frame edge
 # drawn fresh per method, so nobody can carry an answer from one method to
 # the next.
 #
-#   n     asteroids in the field (3-8)
-#   snr   MEAN per-frame matched-filter significance of those asteroids
+#   n      asteroids in the field (3-8)
+#   snr    MEAN per-frame matched-filter significance of the ordinary ones
+#   fixed  optional (snr, tier) asteroids added to the ordinary ones, counted
+#          within n, with exact strengths
 #
 # Tests 3, 5 and 6 are controls: artifacts only, no asteroid. Among the
-# asteroid tests, difficulty ascends 1 -> 8. Even the faintest is deliberately
+# asteroid tests, difficulty ascends 1 -> 8. The ordinary asteroids are all
 # "decently easy": the faintest asteroid ever validated on real data with
-# Sid's score (2015 RM287, score 2.43) sits near 12 sigma per frame, and
-# everything here is at or above 8 so it clears the 0.35 floor with margin.
+# Sid's score (2015 RM287, score 2.43) sits near 12 sigma per frame, and every
+# ordinary asteroid here is at or above ~7, clearing the 0.35 floor with
+# margin. Test 8 additionally plants two that do not (see below).
 TEST_PLAN = {
     1: {"n": 6, "snr": 25.0},
     2: {"n": 4, "snr": 17.0},
@@ -67,7 +70,14 @@ TEST_PLAN = {
     5: None,
     6: None,
     7: {"n": 3, "snr": 10.0},
-    8: {"n": 5, "snr": 8.0},
+    # Test 8 is the deliberate stress test: three ordinary asteroids plus two
+    # that sit at the edge of what the score can separate from noise. One is
+    # borderline (~5 sigma: scores ~0.44, clears the 0.35 floor 4 times in 5)
+    # and one is below the noise (~3 sigma: scores ~0.2, inside the top tail of
+    # empty sky, so the gate should refuse it). Fixed values, not drawn, so
+    # every method faces exactly the same two.
+    8: {"n": 5, "snr": 8.0,
+        "fixed": [(5.0, "borderline"), (3.0, "below_noise")]},
 }
 # Brightness spread within one field: each asteroid is 0.85-1.15x the mean,
 # rescaled so the field's mean is exactly the planned value.
@@ -367,9 +377,11 @@ def render_test(method, slot):
 
     asteroids = []
     if has_asteroid:
-        snrs = planned_snrs(slot, plan["n"], plan["snr"])
+        fixed = plan.get("fixed", [])
+        snrs = [(v, "regular") for v in
+                planned_snrs(slot, plan["n"] - len(fixed), plan["snr"])] + list(fixed)
         for i, tr in enumerate(place_asteroids(rng, stars, plan["n"])):
-            asteroids.append({"id": i + 1, "snr": snrs[i],
+            asteroids.append({"id": i + 1, "snr": snrs[i][0], "tier": snrs[i][1],
                               "path": tr["path"], "motion": tr["motion"]})
 
     frames, fwhms = [], []
@@ -413,6 +425,7 @@ def build_test(method, slot, out_root):
 
     asteroids = [{
         "id": a["id"],
+        "tier": a["tier"],
         "snr_per_frame": round(a["snr"], 2),
         "snr_stacked_4_frames": round(a["snr"] * 2, 2),
         "motion_px_per_frame": [round(a["motion"][0], 3), round(a["motion"][1], 3)],
@@ -424,7 +437,7 @@ def build_test(method, slot, out_root):
         "test": slot,
         "has_asteroid": r["has_asteroid"],
         "n_asteroids": len(asteroids),
-        "mean_snr_per_frame": r["plan"]["snr"] if r["plan"] else None,
+        "mean_snr_per_frame": r["plan"]["snr"] if r["plan"] else None,   # ordinary asteroids only
         "asteroids": asteroids,
         "star_density": round(r["density"], 3),
         "artifacts": r["artifacts"],
