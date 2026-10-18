@@ -1,0 +1,1445 @@
+{
+  "generator": "tools/generate_fields.py",
+  "frame_size_px": 512,
+  "frames_per_test": 4,
+  "sky_adu": 420.0,
+  "read_noise_e": 6.0,
+  "sky_sigma_adu": 21.354,
+  "fwhm_base_px": 3.2,
+  "snr_ladder_matched_filter": {
+    "easy": 12.0,
+    "medium": 7.0,
+    "hard": 4.5,
+    "extreme": 3.0
+  },
+  "pipeline_threshold_sigma": 5.0,
+  "note": "Frames are registered: stars are fixed, only noise and the asteroid move. SNR is aperture SNR per frame; stacking four frames gains a factor of two.",
+  "tests": [
+    {
+      "method": "conventional",
+      "test": 1,
+      "has_asteroid": true,
+      "difficulty": "easy",
+      "target_snr_per_frame": 12.0,
+      "stacked_snr_4_frames": 24.0,
+      "motion_px_per_frame": [
+        1.707,
+        -4.278
+      ],
+      "star_density": 0.826,
+      "artifacts": [
+        "ghost"
+      ],
+      "seed": 912348222,
+      "frames": [
+        {
+          "frame": 1,
+          "fwhm_px": 3.251,
+          "asteroid_xy": [
+            152.53,
+            258.7
+          ]
+        },
+        {
+          "frame": 2,
+          "fwhm_px": 3.016,
+          "asteroid_xy": [
+            154.24,
+            254.42
+          ]
+        },
+        {
+          "frame": 3,
+          "fwhm_px": 3.431,
+          "asteroid_xy": [
+            155.94,
+            250.15
+          ]
+        },
+        {
+          "frame": 4,
+          "fwhm_px": 3.087,
+          "asteroid_xy": [
+            157.65,
+            245.87
+          ]
+        }
+      ]
+    },
+    {
+      "method": "conventional",
+      "test": 2,
+      "has_asteroid": false,
+      "difficulty": null,
+      "target_snr_per_frame": null,
+      "stacked_snr_4_frames": null,
+      "motion_px_per_frame": null,
+      "star_density": 0.888,
+      "artifacts": [
+        "cosmic_ray",
+        "bad_column",
+        "hot_pixels"
+      ],
+      "seed": 854528795,
+      "frames": [
+        {
+          "frame": 1,
+          "fwhm_px": 3.154,
+          "asteroid_xy": null
+        },
+        {
+          "frame": 2,
+          "fwhm_px": 3.107,
+          "asteroid_xy": null
+        },
+        {
+          "frame": 3,
+          "fwhm_px": 3.42,
+          "asteroid_xy": null
+        },
+        {
+          "frame": 4,
+          "fwhm_px": 3.182,
+          "asteroid_xy": null
+        }
+      ]
+    },
+    {
+      "method": "conventional",
+      "test": 3,
+      "has_asteroid": true,
+      "difficulty": "medium",
+      "target_snr_per_frame": 7.0,
+      "stacked_snr_4_frames": 14.0,
+      "motion_px_per_frame": [
+        -0.421,
+        -2.644
+      ],
+      "star_density": 1.086,
+      "artifacts": [
+        "galaxy"
+      ],
+      "seed": 473922164,
+      "frames": [
+        {
+          "frame": 1,
+          "fwhm_px": 3.446,
+          "asteroid_xy": [
+            301.63,
+            192.08
+          ]
+        },
+        {
+          "frame": 2,
+          "fwhm_px": 3.461,
+          "asteroid_xy": [
+            301.2,
+            189.43
+          ]
+        },
+        {
+          "frame": 3,
+          "fwhm_px": 3.224,
+          "asteroid_xy": [
+            300.78,
+            186.79
+          ]
+        },
+        {
+          "frame": 4,
+          "fwhm_px": 3.026,
+          "asteroid_xy": [
+            300.36,
+            184.15
+          ]
+        }
+      ]
+    },
+    {
+      "method": "conventional",
+      "test": 4,
+      "has_asteroid": false,
+      "difficulty": null,
+      "target_snr_per_frame": null,
+      "stacked_snr_4_frames": null,
+      "motion_px_per_frame": null,
+      "star_density": 1.084,
+      "artifacts": [
+        "ghost",
+        "galaxy"
+      ],
+      "seed": 2141460294,
+      "frames": [
+        {
+          "frame": 1,
+          "fwhm_px": 3.479,
+          "asteroid_xy": null
+        },
+        {
+          "frame": 2,
+          "fwhm_px": 3.272,
+          "asteroid_xy": null
+        },
+        {
+          "frame": 3,
+          "fwhm_px": 3.049,
+          "asteroid_xy": null
+        },
+        {
+          "frame": 4,
+          "fwhm_px": 3.39,
+          "asteroid_xy": null
+        }
+      ]
+    },
+    {
+      "method": "conventional",
+      "test": 5,
+      "has_asteroid": true,
+      "difficulty": "hard",
+      "target_snr_per_frame": 4.5,
+      "stacked_snr_4_frames": 9.0,
+      "motion_px_per_frame": [
+        2.684,
+        2.97
+      ],
+      "star_density": 1.046,
+      "artifacts": [
+        "cosmic_ray"
+      ],
+      "seed": 1760853663,
+      "frames": [
+        {
+          "frame": 1,
+          "fwhm_px": 3.474,
+          "asteroid_xy": [
+            362.14,
+            351.99
+          ]
+        },
+        {
+          "frame": 2,
+          "fwhm_px": 3.322,
+          "asteroid_xy": [
+            364.82,
+            354.96
+          ]
+        },
+        {
+          "frame": 3,
+          "fwhm_px": 3.42,
+          "asteroid_xy": [
+            367.51,
+            357.93
+          ]
+        },
+        {
+          "frame": 4,
+          "fwhm_px": 3.425,
+          "asteroid_xy": [
+            370.19,
+            360.9
+          ]
+        }
+      ]
+    },
+    {
+      "method": "conventional",
+      "test": 6,
+      "has_asteroid": false,
+      "difficulty": null,
+      "target_snr_per_frame": null,
+      "stacked_snr_4_frames": null,
+      "motion_px_per_frame": null,
+      "star_density": 0.913,
+      "artifacts": [
+        "bad_column",
+        "ghost",
+        "satellite"
+      ],
+      "seed": 1280908145,
+      "frames": [
+        {
+          "frame": 1,
+          "fwhm_px": 3.153,
+          "asteroid_xy": null
+        },
+        {
+          "frame": 2,
+          "fwhm_px": 3.411,
+          "asteroid_xy": null
+        },
+        {
+          "frame": 3,
+          "fwhm_px": 3.068,
+          "asteroid_xy": null
+        },
+        {
+          "frame": 4,
+          "fwhm_px": 3.346,
+          "asteroid_xy": null
+        }
+      ]
+    },
+    {
+      "method": "conventional",
+      "test": 7,
+      "has_asteroid": true,
+      "difficulty": "extreme",
+      "target_snr_per_frame": 3.0,
+      "stacked_snr_4_frames": 6.0,
+      "motion_px_per_frame": [
+        -1.037,
+        3.516
+      ],
+      "star_density": 1.17,
+      "artifacts": [
+        "comet"
+      ],
+      "seed": 900301514,
+      "frames": [
+        {
+          "frame": 1,
+          "fwhm_px": 3.287,
+          "asteroid_xy": [
+            245.44,
+            112.33
+          ]
+        },
+        {
+          "frame": 2,
+          "fwhm_px": 3.451,
+          "asteroid_xy": [
+            244.4,
+            115.85
+          ]
+        },
+        {
+          "frame": 3,
+          "fwhm_px": 3.401,
+          "asteroid_xy": [
+            243.36,
+            119.37
+          ]
+        },
+        {
+          "frame": 4,
+          "fwhm_px": 3.364,
+          "asteroid_xy": [
+            242.32,
+            122.88
+          ]
+        }
+      ]
+    },
+    {
+      "method": "conventional",
+      "test": 8,
+      "has_asteroid": false,
+      "difficulty": null,
+      "target_snr_per_frame": null,
+      "stacked_snr_4_frames": null,
+      "motion_px_per_frame": null,
+      "star_density": 0.837,
+      "artifacts": [
+        "galaxy",
+        "cosmic_ray",
+        "ghost"
+      ],
+      "seed": 420355996,
+      "frames": [
+        {
+          "frame": 1,
+          "fwhm_px": 3.471,
+          "asteroid_xy": null
+        },
+        {
+          "frame": 2,
+          "fwhm_px": 3.113,
+          "asteroid_xy": null
+        },
+        {
+          "frame": 3,
+          "fwhm_px": 3.09,
+          "asteroid_xy": null
+        },
+        {
+          "frame": 4,
+          "fwhm_px": 3.361,
+          "asteroid_xy": null
+        }
+      ]
+    },
+    {
+      "method": "sid",
+      "test": 1,
+      "has_asteroid": false,
+      "difficulty": null,
+      "target_snr_per_frame": null,
+      "stacked_snr_4_frames": null,
+      "motion_px_per_frame": null,
+      "star_density": 0.862,
+      "artifacts": [
+        "galaxy",
+        "comet",
+        "hot_pixels"
+      ],
+      "seed": 112595136,
+      "frames": [
+        {
+          "frame": 1,
+          "fwhm_px": 3.226,
+          "asteroid_xy": null
+        },
+        {
+          "frame": 2,
+          "fwhm_px": 3.14,
+          "asteroid_xy": null
+        },
+        {
+          "frame": 3,
+          "fwhm_px": 3.081,
+          "asteroid_xy": null
+        },
+        {
+          "frame": 4,
+          "fwhm_px": 3.409,
+          "asteroid_xy": null
+        }
+      ]
+    },
+    {
+      "method": "sid",
+      "test": 2,
+      "has_asteroid": true,
+      "difficulty": "easy",
+      "target_snr_per_frame": 12.0,
+      "stacked_snr_4_frames": 24.0,
+      "motion_px_per_frame": [
+        -4.937,
+        -0.598
+      ],
+      "star_density": 0.77,
+      "artifacts": [
+        "comet",
+        "galaxy"
+      ],
+      "seed": 268011495,
+      "frames": [
+        {
+          "frame": 1,
+          "fwhm_px": 3.383,
+          "asteroid_xy": [
+            380.1,
+            367.29
+          ]
+        },
+        {
+          "frame": 2,
+          "fwhm_px": 3.216,
+          "asteroid_xy": [
+            375.16,
+            366.69
+          ]
+        },
+        {
+          "frame": 3,
+          "fwhm_px": 3.261,
+          "asteroid_xy": [
+            370.22,
+            366.1
+          ]
+        },
+        {
+          "frame": 4,
+          "fwhm_px": 3.216,
+          "asteroid_xy": [
+            365.29,
+            365.5
+          ]
+        }
+      ]
+    },
+    {
+      "method": "sid",
+      "test": 3,
+      "has_asteroid": true,
+      "difficulty": "medium",
+      "target_snr_per_frame": 7.0,
+      "stacked_snr_4_frames": 14.0,
+      "motion_px_per_frame": [
+        -0.598,
+        3.786
+      ],
+      "star_density": 0.809,
+      "artifacts": [
+        "ghost"
+      ],
+      "seed": 648618126,
+      "frames": [
+        {
+          "frame": 1,
+          "fwhm_px": 3.176,
+          "asteroid_xy": [
+            440.28,
+            120.09
+          ]
+        },
+        {
+          "frame": 2,
+          "fwhm_px": 3.341,
+          "asteroid_xy": [
+            439.68,
+            123.88
+          ]
+        },
+        {
+          "frame": 3,
+          "fwhm_px": 3.077,
+          "asteroid_xy": [
+            439.08,
+            127.67
+          ]
+        },
+        {
+          "frame": 4,
+          "fwhm_px": 3.289,
+          "asteroid_xy": [
+            438.49,
+            131.45
+          ]
+        }
+      ]
+    },
+    {
+      "method": "sid",
+      "test": 4,
+      "has_asteroid": false,
+      "difficulty": null,
+      "target_snr_per_frame": null,
+      "stacked_snr_4_frames": null,
+      "motion_px_per_frame": null,
+      "star_density": 1.188,
+      "artifacts": [
+        "satellite",
+        "galaxy",
+        "comet"
+      ],
+      "seed": 1018920004,
+      "frames": [
+        {
+          "frame": 1,
+          "fwhm_px": 3.247,
+          "asteroid_xy": null
+        },
+        {
+          "frame": 2,
+          "fwhm_px": 3.127,
+          "asteroid_xy": null
+        },
+        {
+          "frame": 3,
+          "fwhm_px": 3.053,
+          "asteroid_xy": null
+        },
+        {
+          "frame": 4,
+          "fwhm_px": 3.445,
+          "asteroid_xy": null
+        }
+      ]
+    },
+    {
+      "method": "sid",
+      "test": 5,
+      "has_asteroid": false,
+      "difficulty": null,
+      "target_snr_per_frame": null,
+      "stacked_snr_4_frames": null,
+      "motion_px_per_frame": null,
+      "star_density": 0.882,
+      "artifacts": [
+        "satellite",
+        "galaxy",
+        "comet"
+      ],
+      "seed": 1509170275,
+      "frames": [
+        {
+          "frame": 1,
+          "fwhm_px": 3.282,
+          "asteroid_xy": null
+        },
+        {
+          "frame": 2,
+          "fwhm_px": 3.334,
+          "asteroid_xy": null
+        },
+        {
+          "frame": 3,
+          "fwhm_px": 3.195,
+          "asteroid_xy": null
+        },
+        {
+          "frame": 4,
+          "fwhm_px": 3.431,
+          "asteroid_xy": null
+        }
+      ]
+    },
+    {
+      "method": "sid",
+      "test": 6,
+      "has_asteroid": true,
+      "difficulty": "hard",
+      "target_snr_per_frame": 4.5,
+      "stacked_snr_4_frames": 9.0,
+      "motion_px_per_frame": [
+        -0.92,
+        -5.114
+      ],
+      "star_density": 0.895,
+      "artifacts": [
+        "comet"
+      ],
+      "seed": 158367855,
+      "frames": [
+        {
+          "frame": 1,
+          "fwhm_px": 3.478,
+          "asteroid_xy": [
+            211.56,
+            432.65
+          ]
+        },
+        {
+          "frame": 2,
+          "fwhm_px": 3.058,
+          "asteroid_xy": [
+            210.64,
+            427.54
+          ]
+        },
+        {
+          "frame": 3,
+          "fwhm_px": 3.218,
+          "asteroid_xy": [
+            209.72,
+            422.42
+          ]
+        },
+        {
+          "frame": 4,
+          "fwhm_px": 3.087,
+          "asteroid_xy": [
+            208.8,
+            417.31
+          ]
+        }
+      ]
+    },
+    {
+      "method": "sid",
+      "test": 7,
+      "has_asteroid": false,
+      "difficulty": null,
+      "target_snr_per_frame": null,
+      "stacked_snr_4_frames": null,
+      "motion_px_per_frame": null,
+      "star_density": 0.911,
+      "artifacts": [
+        "bad_column",
+        "cr_sequence",
+        "ghost"
+      ],
+      "seed": 222238776,
+      "frames": [
+        {
+          "frame": 1,
+          "fwhm_px": 3.034,
+          "asteroid_xy": null
+        },
+        {
+          "frame": 2,
+          "fwhm_px": 3.013,
+          "asteroid_xy": null
+        },
+        {
+          "frame": 3,
+          "fwhm_px": 3.363,
+          "asteroid_xy": null
+        },
+        {
+          "frame": 4,
+          "fwhm_px": 3.399,
+          "asteroid_xy": null
+        }
+      ]
+    },
+    {
+      "method": "sid",
+      "test": 8,
+      "has_asteroid": true,
+      "difficulty": "extreme",
+      "target_snr_per_frame": 3.0,
+      "stacked_snr_4_frames": 6.0,
+      "motion_px_per_frame": [
+        3.695,
+        -2.989
+      ],
+      "star_density": 0.913,
+      "artifacts": [
+        "ghost",
+        "cosmic_ray"
+      ],
+      "seed": 602845407,
+      "frames": [
+        {
+          "frame": 1,
+          "fwhm_px": 3.229,
+          "asteroid_xy": [
+            367.46,
+            109.88
+          ]
+        },
+        {
+          "frame": 2,
+          "fwhm_px": 3.075,
+          "asteroid_xy": [
+            371.15,
+            106.9
+          ]
+        },
+        {
+          "frame": 3,
+          "fwhm_px": 3.131,
+          "asteroid_xy": [
+            374.85,
+            103.91
+          ]
+        },
+        {
+          "frame": 4,
+          "fwhm_px": 3.066,
+          "asteroid_xy": [
+            378.54,
+            100.92
+          ]
+        }
+      ]
+    },
+    {
+      "method": "blink",
+      "test": 1,
+      "has_asteroid": true,
+      "difficulty": "easy",
+      "target_snr_per_frame": 12.0,
+      "stacked_snr_4_frames": 24.0,
+      "motion_px_per_frame": [
+        2.101,
+        -2.485
+      ],
+      "star_density": 0.996,
+      "artifacts": [
+        "cr_sequence",
+        "cosmic_ray"
+      ],
+      "seed": 1180249974,
+      "frames": [
+        {
+          "frame": 1,
+          "fwhm_px": 3.272,
+          "asteroid_xy": [
+            407.22,
+            354.61
+          ]
+        },
+        {
+          "frame": 2,
+          "fwhm_px": 3.281,
+          "asteroid_xy": [
+            409.32,
+            352.13
+          ]
+        },
+        {
+          "frame": 3,
+          "fwhm_px": 3.04,
+          "asteroid_xy": [
+            411.42,
+            349.64
+          ]
+        },
+        {
+          "frame": 4,
+          "fwhm_px": 3.308,
+          "asteroid_xy": [
+            413.52,
+            347.16
+          ]
+        }
+      ]
+    },
+    {
+      "method": "blink",
+      "test": 2,
+      "has_asteroid": false,
+      "difficulty": null,
+      "target_snr_per_frame": null,
+      "stacked_snr_4_frames": null,
+      "motion_px_per_frame": null,
+      "star_density": 1.033,
+      "artifacts": [
+        "comet",
+        "cr_sequence"
+      ],
+      "seed": 487288156,
+      "frames": [
+        {
+          "frame": 1,
+          "fwhm_px": 3.305,
+          "asteroid_xy": null
+        },
+        {
+          "frame": 2,
+          "fwhm_px": 3.411,
+          "asteroid_xy": null
+        },
+        {
+          "frame": 3,
+          "fwhm_px": 3.23,
+          "asteroid_xy": null
+        },
+        {
+          "frame": 4,
+          "fwhm_px": 3.223,
+          "asteroid_xy": null
+        }
+      ]
+    },
+    {
+      "method": "blink",
+      "test": 3,
+      "has_asteroid": false,
+      "difficulty": null,
+      "target_snr_per_frame": null,
+      "stacked_snr_4_frames": null,
+      "motion_px_per_frame": null,
+      "star_density": 1.036,
+      "artifacts": [
+        "cosmic_ray",
+        "bad_column"
+      ],
+      "seed": 2040802123,
+      "frames": [
+        {
+          "frame": 1,
+          "fwhm_px": 3.105,
+          "asteroid_xy": null
+        },
+        {
+          "frame": 2,
+          "fwhm_px": 3.063,
+          "asteroid_xy": null
+        },
+        {
+          "frame": 3,
+          "fwhm_px": 3.471,
+          "asteroid_xy": null
+        },
+        {
+          "frame": 4,
+          "fwhm_px": 3.025,
+          "asteroid_xy": null
+        }
+      ]
+    },
+    {
+      "method": "blink",
+      "test": 4,
+      "has_asteroid": true,
+      "difficulty": "medium",
+      "target_snr_per_frame": 7.0,
+      "stacked_snr_4_frames": 14.0,
+      "motion_px_per_frame": [
+        0.154,
+        -2.64
+      ],
+      "star_density": 1.073,
+      "artifacts": [
+        "galaxy"
+      ],
+      "seed": 1774219655,
+      "frames": [
+        {
+          "frame": 1,
+          "fwhm_px": 3.407,
+          "asteroid_xy": [
+            432.14,
+            372.44
+          ]
+        },
+        {
+          "frame": 2,
+          "fwhm_px": 3.019,
+          "asteroid_xy": [
+            432.29,
+            369.8
+          ]
+        },
+        {
+          "frame": 3,
+          "fwhm_px": 3.484,
+          "asteroid_xy": [
+            432.45,
+            367.16
+          ]
+        },
+        {
+          "frame": 4,
+          "fwhm_px": 3.309,
+          "asteroid_xy": [
+            432.6,
+            364.52
+          ]
+        }
+      ]
+    },
+    {
+      "method": "blink",
+      "test": 5,
+      "has_asteroid": false,
+      "difficulty": null,
+      "target_snr_per_frame": null,
+      "stacked_snr_4_frames": null,
+      "motion_px_per_frame": null,
+      "star_density": 1.062,
+      "artifacts": [
+        "satellite",
+        "ghost",
+        "hot_pixels"
+      ],
+      "seed": 753870624,
+      "frames": [
+        {
+          "frame": 1,
+          "fwhm_px": 3.084,
+          "asteroid_xy": null
+        },
+        {
+          "frame": 2,
+          "fwhm_px": 3.043,
+          "asteroid_xy": null
+        },
+        {
+          "frame": 3,
+          "fwhm_px": 3.365,
+          "asteroid_xy": null
+        },
+        {
+          "frame": 4,
+          "fwhm_px": 3.254,
+          "asteroid_xy": null
+        }
+      ]
+    },
+    {
+      "method": "blink",
+      "test": 6,
+      "has_asteroid": true,
+      "difficulty": "hard",
+      "target_snr_per_frame": 4.5,
+      "stacked_snr_4_frames": 9.0,
+      "motion_px_per_frame": [
+        -1.621,
+        -3.108
+      ],
+      "star_density": 1.131,
+      "artifacts": [
+        "satellite",
+        "ghost"
+      ],
+      "seed": 913667506,
+      "frames": [
+        {
+          "frame": 1,
+          "fwhm_px": 3.409,
+          "asteroid_xy": [
+            439.36,
+            281.7
+          ]
+        },
+        {
+          "frame": 2,
+          "fwhm_px": 3.243,
+          "asteroid_xy": [
+            437.74,
+            278.59
+          ]
+        },
+        {
+          "frame": 3,
+          "fwhm_px": 3.144,
+          "asteroid_xy": [
+            436.12,
+            275.49
+          ]
+        },
+        {
+          "frame": 4,
+          "fwhm_px": 3.207,
+          "asteroid_xy": [
+            434.5,
+            272.38
+          ]
+        }
+      ]
+    },
+    {
+      "method": "blink",
+      "test": 7,
+      "has_asteroid": true,
+      "difficulty": "extreme",
+      "target_snr_per_frame": 3.0,
+      "stacked_snr_4_frames": 6.0,
+      "motion_px_per_frame": [
+        2.852,
+        -4.275
+      ],
+      "star_density": 0.797,
+      "artifacts": [
+        "cr_sequence"
+      ],
+      "seed": 533060875,
+      "frames": [
+        {
+          "frame": 1,
+          "fwhm_px": 3.175,
+          "asteroid_xy": [
+            198.2,
+            95.85
+          ]
+        },
+        {
+          "frame": 2,
+          "fwhm_px": 3.458,
+          "asteroid_xy": [
+            201.06,
+            91.57
+          ]
+        },
+        {
+          "frame": 3,
+          "fwhm_px": 3.349,
+          "asteroid_xy": [
+            203.91,
+            87.3
+          ]
+        },
+        {
+          "frame": 4,
+          "fwhm_px": 3.232,
+          "asteroid_xy": [
+            206.76,
+            83.02
+          ]
+        }
+      ]
+    },
+    {
+      "method": "blink",
+      "test": 8,
+      "has_asteroid": false,
+      "difficulty": null,
+      "target_snr_per_frame": null,
+      "stacked_snr_4_frames": null,
+      "motion_px_per_frame": null,
+      "star_density": 0.815,
+      "artifacts": [
+        "cosmic_ray",
+        "hot_pixels"
+      ],
+      "seed": 1995029404,
+      "frames": [
+        {
+          "frame": 1,
+          "fwhm_px": 3.248,
+          "asteroid_xy": null
+        },
+        {
+          "frame": 2,
+          "fwhm_px": 3.303,
+          "asteroid_xy": null
+        },
+        {
+          "frame": 3,
+          "fwhm_px": 3.353,
+          "asteroid_xy": null
+        },
+        {
+          "frame": 4,
+          "fwhm_px": 3.461,
+          "asteroid_xy": null
+        }
+      ]
+    },
+    {
+      "method": "automatic",
+      "test": 1,
+      "has_asteroid": false,
+      "difficulty": null,
+      "target_snr_per_frame": null,
+      "stacked_snr_4_frames": null,
+      "motion_px_per_frame": null,
+      "star_density": 0.917,
+      "artifacts": [
+        "comet",
+        "galaxy",
+        "ghost"
+      ],
+      "seed": 23290342,
+      "frames": [
+        {
+          "frame": 1,
+          "fwhm_px": 3.026,
+          "asteroid_xy": null
+        },
+        {
+          "frame": 2,
+          "fwhm_px": 3.088,
+          "asteroid_xy": null
+        },
+        {
+          "frame": 3,
+          "fwhm_px": 3.279,
+          "asteroid_xy": null
+        },
+        {
+          "frame": 4,
+          "fwhm_px": 3.189,
+          "asteroid_xy": null
+        }
+      ]
+    },
+    {
+      "method": "automatic",
+      "test": 2,
+      "has_asteroid": true,
+      "difficulty": "easy",
+      "target_snr_per_frame": 12.0,
+      "stacked_snr_4_frames": 24.0,
+      "motion_px_per_frame": [
+        1.912,
+        4.335
+      ],
+      "star_density": 0.825,
+      "artifacts": [
+        "comet",
+        "satellite"
+      ],
+      "seed": 1690828472,
+      "frames": [
+        {
+          "frame": 1,
+          "fwhm_px": 3.207,
+          "asteroid_xy": [
+            341.05,
+            440.47
+          ]
+        },
+        {
+          "frame": 2,
+          "fwhm_px": 3.369,
+          "asteroid_xy": [
+            342.96,
+            444.81
+          ]
+        },
+        {
+          "frame": 3,
+          "fwhm_px": 3.107,
+          "asteroid_xy": [
+            344.87,
+            449.14
+          ]
+        },
+        {
+          "frame": 4,
+          "fwhm_px": 3.205,
+          "asteroid_xy": [
+            346.78,
+            453.48
+          ]
+        }
+      ]
+    },
+    {
+      "method": "automatic",
+      "test": 3,
+      "has_asteroid": false,
+      "difficulty": null,
+      "target_snr_per_frame": null,
+      "stacked_snr_4_frames": null,
+      "motion_px_per_frame": null,
+      "star_density": 0.886,
+      "artifacts": [
+        "cosmic_ray",
+        "hot_pixels",
+        "comet"
+      ],
+      "seed": 837261807,
+      "frames": [
+        {
+          "frame": 1,
+          "fwhm_px": 3.28,
+          "asteroid_xy": null
+        },
+        {
+          "frame": 2,
+          "fwhm_px": 3.037,
+          "asteroid_xy": null
+        },
+        {
+          "frame": 3,
+          "fwhm_px": 3.334,
+          "asteroid_xy": null
+        },
+        {
+          "frame": 4,
+          "fwhm_px": 3.147,
+          "asteroid_xy": null
+        }
+      ]
+    },
+    {
+      "method": "automatic",
+      "test": 4,
+      "has_asteroid": true,
+      "difficulty": "medium",
+      "target_snr_per_frame": 7.0,
+      "stacked_snr_4_frames": 14.0,
+      "motion_px_per_frame": [
+        -1.586,
+        2.978
+      ],
+      "star_density": 1.157,
+      "artifacts": [
+        "cr_sequence",
+        "comet"
+      ],
+      "seed": 1217868438,
+      "frames": [
+        {
+          "frame": 1,
+          "fwhm_px": 3.27,
+          "asteroid_xy": [
+            382.86,
+            203.56
+          ]
+        },
+        {
+          "frame": 2,
+          "fwhm_px": 3.404,
+          "asteroid_xy": [
+            381.27,
+            206.54
+          ]
+        },
+        {
+          "frame": 3,
+          "fwhm_px": 3.28,
+          "asteroid_xy": [
+            379.68,
+            209.52
+          ]
+        },
+        {
+          "frame": 4,
+          "fwhm_px": 3.454,
+          "asteroid_xy": [
+            378.1,
+            212.5
+          ]
+        }
+      ]
+    },
+    {
+      "method": "automatic",
+      "test": 5,
+      "has_asteroid": true,
+      "difficulty": "hard",
+      "target_snr_per_frame": 4.5,
+      "stacked_snr_4_frames": 9.0,
+      "motion_px_per_frame": [
+        4.491,
+        -1.923
+      ],
+      "star_density": 1.116,
+      "artifacts": [
+        "cr_sequence",
+        "hot_pixels"
+      ],
+      "seed": 449669692,
+      "frames": [
+        {
+          "frame": 1,
+          "fwhm_px": 3.339,
+          "asteroid_xy": [
+            432.1,
+            369.19
+          ]
+        },
+        {
+          "frame": 2,
+          "fwhm_px": 3.48,
+          "asteroid_xy": [
+            436.59,
+            367.26
+          ]
+        },
+        {
+          "frame": 3,
+          "fwhm_px": 3.278,
+          "asteroid_xy": [
+            441.08,
+            365.34
+          ]
+        },
+        {
+          "frame": 4,
+          "fwhm_px": 3.083,
+          "asteroid_xy": [
+            445.57,
+            363.42
+          ]
+        }
+      ]
+    },
+    {
+      "method": "automatic",
+      "test": 6,
+      "has_asteroid": false,
+      "difficulty": null,
+      "target_snr_per_frame": null,
+      "stacked_snr_4_frames": null,
+      "motion_px_per_frame": null,
+      "star_density": 0.977,
+      "artifacts": [
+        "ghost",
+        "hot_pixels"
+      ],
+      "seed": 2078420587,
+      "frames": [
+        {
+          "frame": 1,
+          "fwhm_px": 3.142,
+          "asteroid_xy": null
+        },
+        {
+          "frame": 2,
+          "fwhm_px": 3.418,
+          "asteroid_xy": null
+        },
+        {
+          "frame": 3,
+          "fwhm_px": 3.037,
+          "asteroid_xy": null
+        },
+        {
+          "frame": 4,
+          "fwhm_px": 3.356,
+          "asteroid_xy": null
+        }
+      ]
+    },
+    {
+      "method": "automatic",
+      "test": 7,
+      "has_asteroid": false,
+      "difficulty": null,
+      "target_snr_per_frame": null,
+      "stacked_snr_4_frames": null,
+      "motion_px_per_frame": null,
+      "star_density": 1.086,
+      "artifacts": [
+        "galaxy",
+        "bad_column"
+      ],
+      "seed": 1736601191,
+      "frames": [
+        {
+          "frame": 1,
+          "fwhm_px": 3.389,
+          "asteroid_xy": null
+        },
+        {
+          "frame": 2,
+          "fwhm_px": 3.28,
+          "asteroid_xy": null
+        },
+        {
+          "frame": 3,
+          "fwhm_px": 3.126,
+          "asteroid_xy": null
+        },
+        {
+          "frame": 4,
+          "fwhm_px": 3.272,
+          "asteroid_xy": null
+        }
+      ]
+    },
+    {
+      "method": "automatic",
+      "test": 8,
+      "has_asteroid": true,
+      "difficulty": "extreme",
+      "target_snr_per_frame": 3.0,
+      "stacked_snr_4_frames": 6.0,
+      "motion_px_per_frame": [
+        -0.01,
+        -4.627
+      ],
+      "star_density": 0.792,
+      "artifacts": [
+        "bad_column",
+        "hot_pixels"
+      ],
+      "seed": 791489088,
+      "frames": [
+        {
+          "frame": 1,
+          "fwhm_px": 3.238,
+          "asteroid_xy": [
+            274.97,
+            134.72
+          ]
+        },
+        {
+          "frame": 2,
+          "fwhm_px": 3.382,
+          "asteroid_xy": [
+            274.96,
+            130.09
+          ]
+        },
+        {
+          "frame": 3,
+          "fwhm_px": 3.052,
+          "asteroid_xy": [
+            274.95,
+            125.46
+          ]
+        },
+        {
+          "frame": 4,
+          "fwhm_px": 3.186,
+          "asteroid_xy": [
+            274.94,
+            120.84
+          ]
+        }
+      ]
+    }
+  ]
+}

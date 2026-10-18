@@ -1,0 +1,583 @@
+const METHODS = {
+  conventional: {
+    number: "01",
+    type: "Audio baseline",
+    title: "Conventional sonification",
+    short: "Listen to brightness and position mapped directly from the image.",
+    description: "Scan the field through a conventional image-sonification representation and mark every candidate you detect.",
+    accent: "cyan",
+    icon: "wave",
+    data: [["Scan position", "—"], ["Brightness", "—"], ["Pitch", "—"], ["Frame", "01 / 04"]],
+  },
+  sid: {
+    number: "02",
+    type: "Experimental method",
+    title: "Sid's Billionaire Idea",
+    short: "Explore a live shift-and-stack score through sound.",
+    description: "Move through the sky and candidate velocities. Listen for the response to strengthen as a trajectory aligns.",
+    accent: "violet",
+    icon: "signal",
+    data: [["Stack score", "—"], ["Velocity", "—"], ["Direction", "—"], ["Confidence", "—"]],
+  },
+  blink: {
+    number: "03",
+    type: "Visual baseline",
+    title: "Visual blinking",
+    short: "Alternate aligned frames and look for a moving point.",
+    description: "Watch the registered telescope frames blink in sequence and mark every object that appears to move.",
+    accent: "blue",
+    icon: "eye",
+    data: [["Current frame", "01 / 04"], ["Playback", "Paused"], ["Interval", "0.5 s"], ["Zoom", "1.0×"]],
+  },
+  automatic: {
+    number: "04",
+    type: "Software benchmark",
+    title: "Automatic shift-and-stack",
+    short: "Search candidate trajectories automatically and inspect the output.",
+    description: "The software will search the trajectory grid and return candidate positions, scores, speeds and directions.",
+    accent: "amber",
+    icon: "chip",
+    data: [["Trajectories", "—"], ["Candidates", "—"], ["Best score", "—"], ["Runtime", "—"]],
+  },
+};
+
+// Tests are no longer drawn in the browser. They are pre-generated PNGs from
+// tools/generate_fields.py, so every participant sees pixel-identical frames
+// and the ground truth is a file rather than a redrawn canvas.
+const N_TESTS = 8;
+const N_FRAMES = 4;
+const FIELD_PX = 512;            // generated frame size, for coordinate maths
+const MATCH_RADIUS_PX = 18;      // how near a mark must be to count as a hit
+const DEFAULT_SECONDS = 120;
+
+// Ground truth is fetched only when a participant asks for results, so it is
+// not sitting in memory while they are still working. This is a deterrent,
+// not security: anything the browser can fetch, a determined participant can
+// fetch too. Run the study supervised.
+let truthCache = null;
+async function loadTruth() {
+  if (!truthCache) {
+    const res = await fetch("data/ground_truth.json", { cache: "no-store" });
+    truthCache = await res.json();
+  }
+  return truthCache;
+}
+
+const state = { markers: [], locked: false, timer: null, remaining: 0,
+                engine: null, audio: null, cursor: { x: 256, y: 256 },
+                evalOut: { score: 0, conc: 0, speed: 0, angle: 0 }, raf: null };
+
+// Which methods are listened to rather than looked at, and which scoring
+// channel each one uses. "roam" is the interactive shift-and-stack score;
+// "plain" is the conventional brightness-to-pitch baseline.
+const AUDIO_METHODS = { sid: "roam", conventional: "plain" };
+
+const ICONS = {
+  wave: `<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 18v-4m5 9V9m5 17V6m5 15V11m5 8v-6m5 4v-2"/></svg>`,
+  signal: `<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="2.6"/><path d="M9 16a7 7 0 0 1 7-7m0 14a7 7 0 0 0 7-7M5 16A11 11 0 0 1 16 5m0 22a11 11 0 0 0 11-11"/></svg>`,
+  eye: `<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 16s5-8 13-8 13 8 13 8-5 8-13 8S3 16 3 16Z"/><circle cx="16" cy="16" r="4"/></svg>`,
+  chip: `<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M8 8h16v16H8zM3 12h5m-5 8h5m16-8h5m-5 8h5M12 3v5m8-5v5m-8 16v5m8-5v5"/><path d="m12 18 3-3 2 2 4-5"/></svg>`,
+};
+
+const app = document.querySelector("#app");
+
+function methodCard(slug) {
+  const method = METHODS[slug];
+  return `
+    <a class="method-card" data-accent="${method.accent}" href="#/method/${slug}/test/1">
+      <span class="card-top">
+        <span class="card-number">${method.number}</span>
+        <span class="card-type">${method.type}</span>
+      </span>
+      <span class="card-icon">${ICONS[method.icon]}</span>
+      <span class="card-copy">
+        <h2>${method.title}</h2>
+        <p>${method.short}</p>
+      </span>
+      <span class="card-action">Open method <b aria-hidden="true">↗</b></span>
+    </a>`;
+}
+
+function renderHome() {
+  document.title = "Asteroid Detection Lab";
+  app.innerHTML = `
+    <section class="home-view">
+      <div class="hero">
+        <div>
+          <p class="eyebrow">Human detection study</p>
+          <h1>Four ways to find <em>what barely exists.</em></h1>
+        </div>
+        <p class="hero-note">A controlled research interface for comparing how people—and one automatic benchmark—detect faint moving objects in telescope images.</p>
+      </div>
+
+      <p class="section-label">Human methods</p>
+      <div class="method-grid">
+        ${methodCard("conventional")}
+        ${methodCard("sid")}
+        ${methodCard("blink")}
+      </div>
+
+      <div class="benchmark-block">
+        <p class="section-label">Software comparison</p>
+        ${methodCard("automatic").replace('class="method-card"', 'class="method-card method-card--wide"')}
+      </div>
+
+      <aside class="study-note">
+        <span class="study-note-icon" aria-hidden="true">i</span>
+        <span><strong>Prototype status.</strong> Method navigation and the experiment workspace are ready. Telescope data, detection engines and result recording will be connected in the next build.</span>
+      </aside>
+    </section>`;
+}
+
+function renderWorkspace(slug, requestedTest = 1) {
+  const method = METHODS[slug];
+  if (!method) {
+    location.hash = "#/";
+    return;
+  }
+  const testIndex = Math.min(N_TESTS, Math.max(1, Number(requestedTest) || 1));
+
+  state.markers = [];
+  state.locked = false;
+  if (state.timer) { clearInterval(state.timer); state.timer = null; }
+  if (state.raf) { cancelAnimationFrame(state.raf); state.raf = null; }
+  if (state.audio) { state.audio.stop(); state.audio = null; }
+  state.engine = null;
+  state.evalOut = { score: 0, conc: 0, speed: 0, angle: 0 };
+  state.remaining = DEFAULT_SECONDS;
+
+  document.title = `${method.title} · Asteroid Detection Lab`;
+  app.innerHTML = `
+    <section class="workspace-view" data-accent="${method.accent}">
+      <div class="workspace-head">
+        <a class="back-link" href="#/" aria-label="Back to method selection">←</a>
+        <div class="workspace-title">
+          <span class="workspace-kicker">Method ${method.number} · ${method.type}</span>
+          <h1>${method.title}</h1>
+        </div>
+        <div class="timer-box" aria-label="Trial timer">
+          <span>Time remaining</span>
+          <strong id="timerDisplay">${formatTime(DEFAULT_SECONDS)}</strong>
+          <div class="timer-controls">
+            <label for="timerMinutes">min</label>
+            <input id="timerMinutes" type="number" min="1" max="30" step="1" value="2">
+            <button id="timerToggle" type="button">Start</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="trial-strip">
+        <span><b>Method</b> ${method.title}</span>
+        <span><b>Test</b> ${String(testIndex).padStart(2, "0")} / ${String(N_TESTS).padStart(2, "0")}</span>
+        <span class="trial-ready"><i aria-hidden="true"></i> <span id="markCount">0 marked</span></span>
+      </div>
+
+      <div class="workspace-grid">
+        <nav class="test-rail" aria-label="Choose a study test">
+          <span class="trial-label">Study tests</span>
+          ${Array.from({ length: N_TESTS }, (_, index) => {
+            const number = index + 1;
+            const current = number === testIndex;
+            return `<a class="test-button${current ? " is-active" : ""}"
+                       href="#/method/${slug}/test/${number}"
+                       ${current ? 'aria-current="page"' : ""}>
+                      <span>${String(number).padStart(2, "0")}</span>
+                      <i aria-hidden="true"></i>
+                    </a>`;
+          }).join("")}
+        </nav>
+
+        <section class="sky-panel" aria-label="Telescope field, test ${testIndex}">
+          <div class="sky-stage">
+            <div class="field-frame" id="skyStage">
+              <img id="fieldImage" alt="Telescope frame ${testIndex}, frame 1 of ${N_FRAMES}"
+                   src="data/fields/${slug}/test-${String(testIndex).padStart(2, "0")}/frame-1.png">
+              <div class="marker-layer" id="markerLayer"></div>
+            </div>
+          </div>
+          <div class="field-topbar">
+            <span class="field-chip">Test ${String(testIndex).padStart(2, "0")} · ${N_FRAMES} frames</span>
+            <span class="field-chip field-chip--demo">Click the field to mark a candidate</span>
+          </div>
+          <div class="frame-controls" aria-label="Frame controls">
+            <button id="previousFrame" type="button" aria-label="Previous frame">←</button>
+            <span id="frameCounter">Frame 01 / 0${N_FRAMES}</span>
+            <button id="nextFrame" type="button" aria-label="Next frame">→</button>
+          </div>
+          <div class="field-footer">
+            <span>${FIELD_PX}×${FIELD_PX} px · registered frames</span>
+            <span id="fieldHint">Stars are fixed — look for what moves</span>
+          </div>
+        </section>
+
+        <aside class="control-panel">
+          <h2>Test instructions</h2>
+          <p>${method.description}</p>
+          <div class="control-divider"></div>
+          <ol class="instruction-list">
+            <li><b>1</b><span>Set the time limit, then press Start.</span></li>
+            <li><b>2</b><span>Step through the frames and click every candidate you find.</span></li>
+            <li><b>3</b><span>Click a mark again to remove it. Then view your results.</span></li>
+          </ol>
+          <div class="control-divider"></div>
+          <div id="audioBox" class="audio-box" hidden>
+            <button id="audioStart" type="button" class="audio-start">Start listening</button>
+            <div class="audio-readout">
+              <div><span>Score</span><b id="audioScore">0.00</b></div>
+              <div><span>Gate</span><b id="audioGate">—</b></div>
+            </div>
+            <p class="audio-hint" id="audioHint"></p>
+          </div>
+          <div id="resultsBox" class="results-box" hidden></div>
+          <p class="prototype-note">Fields are synthetic, with injected sources of known brightness. Difficulty is set by matched-filter significance, the same quantity the detection pipeline thresholds at 5σ.</p>
+        </aside>
+      </div>
+
+      <div class="workspace-actions">
+        <button class="secondary-button" id="noneDetected" type="button">None detected</button>
+        <button class="primary-button" id="viewResults" type="button">View results</button>
+      </div>
+    </section>`;
+
+  bindWorkspace(slug, testIndex);
+}
+
+function formatTime(seconds) {
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
+
+function bindWorkspace(slug, testIndex) {
+  const img = document.querySelector("#fieldImage");
+  const stage = document.querySelector("#skyStage");
+  const layer = document.querySelector("#markerLayer");
+  const counter = document.querySelector("#frameCounter");
+  const markCount = document.querySelector("#markCount");
+  const timerDisplay = document.querySelector("#timerDisplay");
+  const timerMinutes = document.querySelector("#timerMinutes");
+  const timerToggle = document.querySelector("#timerToggle");
+  const pad = (n) => String(n).padStart(2, "0");
+
+  let frame = 1;
+  const frameSrc = (n) =>
+    `data/fields/${slug}/test-${pad(testIndex)}/frame-${n}.png`;
+
+  // Preload so stepping between frames is instant — a stutter here would be
+  // mistaken for the blink itself and would bias the visual method.
+  for (let n = 1; n <= N_FRAMES; n += 1) new Image().src = frameSrc(n);
+
+  const showFrame = () => {
+    img.src = frameSrc(frame);
+    img.alt = `Telescope frame ${testIndex}, frame ${frame} of ${N_FRAMES}`;
+    counter.textContent = `Frame ${pad(frame)} / ${pad(N_FRAMES)}`;
+  };
+
+  document.querySelector("#previousFrame").addEventListener("click", () => {
+    frame = frame === 1 ? N_FRAMES : frame - 1;
+    showFrame();
+  });
+  document.querySelector("#nextFrame").addEventListener("click", () => {
+    frame = frame === N_FRAMES ? 1 : frame + 1;
+    showFrame();
+  });
+
+  // ---- marking -----------------------------------------------------------
+  function redrawMarkers(truthOverlay) {
+    layer.innerHTML = "";
+    state.markers.forEach((mk, i) => {
+      const el = document.createElement("button");
+      el.type = "button";
+      el.className = "marker" + (mk.verdict ? ` marker--${mk.verdict}` : "");
+      el.style.left = `${mk.nx * 100}%`;
+      el.style.top = `${mk.ny * 100}%`;
+      el.title = state.locked ? (mk.verdict || "") : "Click to remove";
+      if (!state.locked) {
+        el.addEventListener("click", (e) => {
+          e.stopPropagation();
+          state.markers.splice(i, 1);
+          redrawMarkers();
+        });
+      }
+      layer.appendChild(el);
+    });
+    if (truthOverlay) {
+      truthOverlay.forEach((pt) => {
+        const el = document.createElement("span");
+        el.className = "marker marker--truth";
+        el.style.left = `${(pt.x / FIELD_PX) * 100}%`;
+        el.style.top = `${(pt.y / FIELD_PX) * 100}%`;
+        el.title = "Actual asteroid position";
+        layer.appendChild(el);
+      });
+    }
+    markCount.textContent = `${state.markers.length} marked`;
+  }
+
+  // Measured against the square field box, which is exactly the image. Using
+  // the surrounding panel would offset every mark by the letterbox gap and
+  // quietly score the study wrong.
+  stage.addEventListener("click", (e) => {
+    if (state.locked) return;
+    const rect = stage.getBoundingClientRect();
+    state.markers.push({
+      nx: (e.clientX - rect.left) / rect.width,
+      ny: (e.clientY - rect.top) / rect.height,
+      frame,
+    });
+    redrawMarkers();
+  });
+
+  // ---- timer -------------------------------------------------------------
+  const setDisplay = () => { timerDisplay.textContent = formatTime(state.remaining); };
+
+  timerMinutes.addEventListener("change", () => {
+    if (state.timer) return;                       // don't rescale a running clock
+    const mins = Math.min(30, Math.max(1, Number(timerMinutes.value) || 2));
+    timerMinutes.value = mins;
+    state.remaining = mins * 60;
+    setDisplay();
+  });
+
+  timerToggle.addEventListener("click", () => {
+    if (state.locked) return;
+    if (state.timer) {
+      clearInterval(state.timer);
+      state.timer = null;
+      timerToggle.textContent = "Resume";
+      return;
+    }
+    timerToggle.textContent = "Pause";
+    state.timer = setInterval(() => {
+      state.remaining -= 1;
+      setDisplay();
+      if (state.remaining <= 0) {
+        clearInterval(state.timer);
+        state.timer = null;
+        timerToggle.textContent = "Time up";
+        finish();
+      }
+    }, 1000);
+  });
+
+  // ---- scoring -----------------------------------------------------------
+  async function finish() {
+    if (state.locked) return;
+    state.locked = true;
+    if (state.timer) { clearInterval(state.timer); state.timer = null; }
+    timerToggle.disabled = true;
+    timerMinutes.disabled = true;
+
+    const truth = await loadTruth();
+    const rec = truth.tests.find(
+      (t) => t.method === slug && t.test === testIndex);
+
+    // A mark counts if it lands near the asteroid in ANY frame: participants
+    // may well mark the position they saw it in, not the one on screen now.
+    const positions = rec.has_asteroid
+      ? rec.frames.map((f) => ({ x: f.asteroid_xy[0], y: f.asteroid_xy[1] }))
+      : [];
+
+    let hit = false;
+    state.markers.forEach((mk) => {
+      const px = mk.nx * FIELD_PX;
+      const py = mk.ny * FIELD_PX;
+      const near = positions.some(
+        (p) => Math.hypot(px - p.x, py - p.y) <= MATCH_RADIUS_PX);
+      mk.verdict = near ? "hit" : "fp";
+      if (near) hit = true;
+    });
+
+    const falsePositives = state.markers.filter((m) => m.verdict === "fp").length;
+    const present = rec.has_asteroid ? 1 : 0;
+    const found = hit ? 1 : 0;
+
+    redrawMarkers(positions.length ? [positions[frame - 1]] : null);
+    showResults(rec, present, found, falsePositives);
+  }
+
+  function showResults(rec, present, found, fp) {
+    const box = document.querySelector("#resultsBox");
+    const verdictText = present
+      ? (found ? "Detected" : "Missed")
+      : (fp ? "False alarm" : "Correct rejection");
+    const level = rec.has_asteroid
+      ? `${rec.difficulty} · ${rec.target_snr_per_frame}σ per frame · ${rec.stacked_snr_4_frames}σ stacked`
+      : "control — no asteroid present";
+
+    box.hidden = false;
+    box.innerHTML = `
+      <h3>Results</h3>
+      <p class="results-verdict results-verdict--${present ? (found ? "good" : "bad") : (fp ? "bad" : "good")}">${verdictText}</p>
+      <div class="results-grid">
+        <div><span>Actually present</span><b>${present}</b></div>
+        <div><span>You detected</span><b>${found}</b></div>
+        <div><span>False positives</span><b>${fp}</b></div>
+        <div><span>Marks placed</span><b>${state.markers.length}</b></div>
+      </div>
+      <p class="results-meta">${level}</p>
+      <p class="results-meta">Artifacts in this field: ${rec.artifacts.join(", ") || "none"}</p>
+      ${present && found ? '<p class="results-meta">Green ring shows the true position in the current frame.</p>' : ""}
+      ${present && !found ? '<p class="results-meta">Green ring shows where it actually was — step frames to track it.</p>' : ""}`;
+    document.querySelector("#fieldHint").textContent = "Answer locked";
+  }
+
+  document.querySelector("#viewResults").addEventListener("click", finish);
+  document.querySelector("#noneDetected").addEventListener("click", () => {
+    state.markers = [];
+    redrawMarkers();
+    finish();
+  });
+
+  showFrame();
+  redrawMarkers();
+  setDisplay();
+
+  if (AUDIO_METHODS[slug]) setupAudio(slug, testIndex, stage, redrawMarkers);
+}
+
+/* ---------------------------------------------------------------- audio --
+ * Sonification methods. The engine, the audio mapping and the FLOOR_MIN gate
+ * are ported from asteroid-hunter/web/static/hunt.js; see sonify.js.
+ */
+function setupAudio(slug, testIndex, stage, redrawMarkers) {
+  const channel = AUDIO_METHODS[slug];
+  const box = document.querySelector("#audioBox");
+  const startBtn = document.querySelector("#audioStart");
+  const scoreEl = document.querySelector("#audioScore");
+  const gateEl = document.querySelector("#audioGate");
+  const hintEl = document.querySelector("#audioHint");
+  box.hidden = false;
+
+  hintEl.textContent = channel === "roam"
+    ? `Move with the mouse or arrow keys. Press space to mark what you hear. A press scoring below ${Sonify.FLOOR_MIN} is refused.`
+    : "Move with the mouse or arrow keys. Press space to mark what you hear. This baseline applies no detection gate.";
+
+  const pad = (n) => String(n).padStart(2, "0");
+  const urls = Array.from({ length: N_FRAMES }, (_, i) =>
+    `data/fields/${slug}/test-${pad(testIndex)}/frame-${i + 1}.png`);
+
+  startBtn.addEventListener("click", async () => {
+    if (state.audio) return;
+    startBtn.disabled = true;
+    startBtn.textContent = "Loading frames…";
+    try {
+      state.engine = await new Sonify.Engine().load(urls);
+    } catch (err) {
+      startBtn.textContent = "Failed to load";
+      hintEl.textContent = String(err);
+      return;
+    }
+    state.audio = new Sonify.Audio();
+    state.audio.start();
+    startBtn.textContent = "Listening";
+    stage.focus();
+    loop();
+  });
+
+  // throttle the heavy score the same way hunt.js does (90 ms)
+  let needEval = true, lastEval = 0;
+  function loop() {
+    state.raf = requestAnimationFrame(loop);
+    const now = performance.now();
+    if (state.engine && needEval && now - lastEval > 90) {
+      needEval = false; lastEval = now;
+      const c = state.cursor;
+      state.evalOut = channel === "roam"
+        ? state.engine.roam(c.x, c.y)
+        : state.engine.plain(c.x, c.y);
+      scoreEl.textContent = state.evalOut.score.toFixed(2);
+      if (channel === "roam") {
+        const ok = state.evalOut.score >= Sonify.FLOOR_MIN;
+        gateEl.textContent = ok ? "open" : "below floor";
+        gateEl.className = ok ? "gate-open" : "gate-shut";
+      } else {
+        gateEl.textContent = "none";
+      }
+    }
+    if (state.audio) state.audio.update(state.evalOut.score, state.evalOut.conc);
+  }
+
+  function moveTo(fx, fy) {
+    state.cursor.x = Math.max(0, Math.min(FIELD_PX - 1, fx));
+    state.cursor.y = Math.max(0, Math.min(FIELD_PX - 1, fy));
+    needEval = true;
+    drawCursor();
+  }
+
+  function drawCursor() {
+    let el = document.querySelector("#audioCursor");
+    if (!el) {
+      el = document.createElement("span");
+      el.id = "audioCursor";
+      el.className = "audio-cursor";
+      document.querySelector("#markerLayer").appendChild(el);
+    }
+    el.style.left = `${(state.cursor.x / FIELD_PX) * 100}%`;
+    el.style.top = `${(state.cursor.y / FIELD_PX) * 100}%`;
+  }
+
+  stage.addEventListener("mousemove", (e) => {
+    if (state.locked) return;
+    const r = stage.getBoundingClientRect();
+    moveTo((e.clientX - r.left) / r.width * FIELD_PX,
+           (e.clientY - r.top) / r.height * FIELD_PX);
+  });
+
+  stage.tabIndex = 0;
+  stage.addEventListener("keydown", (e) => {
+    if (state.locked) return;
+    const step = e.shiftKey ? 8 : 2;
+    const c = state.cursor;
+    let handled = true;
+    switch (e.key) {
+      case "ArrowLeft":  moveTo(c.x - step, c.y); break;
+      case "ArrowRight": moveTo(c.x + step, c.y); break;
+      case "ArrowUp":    moveTo(c.x, c.y - step); break;
+      case "ArrowDown":  moveTo(c.x, c.y + step); break;
+      case " ": tryMark(); break;
+      default: handled = false;
+    }
+    if (handled) e.preventDefault();
+  });
+
+  /* The gate. In the interactive shift-and-stack method a press below
+   * FLOOR_MIN is refused outright: the participant heard something, but the
+   * pipeline does not record it. The conventional baseline has no such gate,
+   * which is exactly the property under comparison. */
+  function tryMark() {
+    if (state.locked || !state.engine) return;
+    const sc = state.evalOut.score;
+    if (channel === "roam" && sc < Sonify.FLOOR_MIN) {
+      hintEl.textContent =
+        `Refused — score ${sc.toFixed(2)} is below the ${Sonify.FLOOR_MIN} floor. Not recorded.`;
+      hintEl.className = "audio-hint audio-hint--refused";
+      return;
+    }
+    hintEl.className = "audio-hint";
+    hintEl.textContent = `Marked at score ${sc.toFixed(2)}.`;
+    state.markers.push({
+      nx: state.cursor.x / FIELD_PX, ny: state.cursor.y / FIELD_PX,
+      frame: 1, score: sc,
+    });
+    redrawMarkers();
+    drawCursor();
+  }
+
+  drawCursor();
+}
+
+function route() {
+  const match = location.hash.match(/^#\/method\/([a-z-]+)(?:\/test\/([1-8]))?$/);
+  if (match) renderWorkspace(match[1], match[2] || 1);
+  else renderHome();
+  app.focus({ preventScroll: true });
+  window.scrollTo({ top: 0, behavior: "instant" });
+}
+
+window.addEventListener("hashchange", route);
+window.addEventListener("resize", () => {
+  const canvas = document.querySelector("#starField");
+  if (canvas) drawStarField(canvas.dataset.method, Number(canvas.dataset.test), Number(canvas.dataset.frame));
+});
+route();
