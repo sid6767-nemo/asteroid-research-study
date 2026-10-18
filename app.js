@@ -54,6 +54,32 @@ const DEFAULT_SECONDS = 120;
 // so a miss on one is read as the method's limit rather than as an error.
 const TIER_LABEL = { borderline: "borderline", below_noise: "below noise" };
 
+// Results live in this browser's localStorage: no server, nothing leaves the
+// device, and a participant ID (not a name) is the only identifier stored.
+// localStorage can be wiped by clearing site data, so export the CSV often.
+const STORE_KEY = "adl.results.v1";
+const PID_KEY = "adl.participant";
+const getParticipant = () => { try { return localStorage.getItem(PID_KEY) || ""; } catch (e) { return ""; } };
+const setParticipant = (v) => { try { localStorage.setItem(PID_KEY, v.trim()); } catch (e) {} };
+const loadResults = () => { try { return JSON.parse(localStorage.getItem(STORE_KEY) || "[]"); } catch (e) { return []; } };
+function saveResult(row) {
+  const all = loadResults();
+  all.push(row);
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(all)); } catch (e) {}
+}
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+const CSV_COLUMNS = ["timestamp", "participant", "method", "test", "asteroids_present",
+  "found", "false_positives", "duplicate_marks", "marks_total", "refused_presses",
+  "time_limit_s", "time_used_s", "ended_by", "per_asteroid"];
+function buildCsv(rows) {
+  const cell = (v) => {
+    const t = v == null ? "" : String(v);
+    return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+  };
+  return [CSV_COLUMNS.join(","), ...rows.map((r) => CSV_COLUMNS.map((c) => cell(r[c])).join(","))].join("\n");
+}
+
 // Ground truth is fetched only when a participant asks for results, so it is
 // not sitting in memory while they are still working. This is a deterrent,
 // not security: anything the browser can fetch, a determined participant can
@@ -85,6 +111,15 @@ const ICONS = {
 
 const app = document.querySelector("#app");
 
+// Stop anything still running from the previous screen. Without this, leaving
+// a listening test for the home page left the tone playing.
+function teardown() {
+  if (state.timer) { clearInterval(state.timer); state.timer = null; }
+  if (state.raf) { cancelAnimationFrame(state.raf); state.raf = null; }
+  if (state.audio) { state.audio.stop(); state.audio = null; }
+  state.engine = null;
+}
+
 function methodCard(slug) {
   const method = METHODS[slug];
   return `
@@ -114,6 +149,13 @@ function renderHome() {
         <p class="hero-note">A controlled research interface for comparing how people—and one automatic benchmark—detect faint moving objects in telescope images.</p>
       </div>
 
+      <div class="pid-box">
+        <label for="pid">Participant ID</label>
+        <input id="pid" type="text" maxlength="24" autocomplete="off" placeholder="e.g. P01 (no names)" value="${esc(getParticipant())}">
+        <span>Saved on this device. Every finished test is recorded under this ID.</span>
+        <a href="#/results">Saved results →</a>
+      </div>
+
       <p class="section-label">Human methods</p>
       <div class="method-grid">
         ${methodCard("conventional")}
@@ -128,9 +170,61 @@ function renderHome() {
 
       <aside class="study-note">
         <span class="study-note-icon" aria-hidden="true">i</span>
-        <span><strong>Prototype status.</strong> Method navigation and the experiment workspace are ready. Telescope data, detection engines and result recording will be connected in the next build.</span>
+        <span><strong>Status.</strong> Fields are synthetic, with injected asteroids of known strength. Finished tests are saved on this device. The automatic shift-and-stack method is not connected yet.</span>
       </aside>
     </section>`;
+  document.querySelector("#pid").addEventListener("input", (e) => setParticipant(e.target.value));
+}
+
+function renderResults() {
+  document.title = "Saved results · Asteroid Detection Lab";
+  const rows = loadResults();
+  const body = rows.map((r) => `
+    <tr>
+      <td>${esc(r.timestamp.slice(0, 19).replace("T", " "))}</td>
+      <td>${esc(r.participant || "—")}</td>
+      <td>${esc(METHODS[r.method] ? METHODS[r.method].title : r.method)}</td>
+      <td>${esc(r.test)}</td>
+      <td>${esc(r.found)} / ${esc(r.asteroids_present)}</td>
+      <td>${esc(r.false_positives)}</td>
+      <td>${esc(r.refused_presses)}</td>
+      <td>${r.time_used_s === "" ? "—" : esc(r.time_used_s) + " s"}</td>
+    </tr>`).join("");
+  app.innerHTML = `
+    <section class="workspace-view">
+      <div class="workspace-head">
+        <a class="back-link" href="#/" aria-label="Back to method selection">←</a>
+        <div class="workspace-title">
+          <span class="workspace-kicker">Stored on this device only</span>
+          <h1>Saved results</h1>
+        </div>
+      </div>
+      <div class="results-actions">
+        <button class="primary-button" id="csvBtn" type="button" ${rows.length ? "" : "disabled"}>Download CSV</button>
+        <button class="secondary-button" id="clearBtn" type="button" ${rows.length ? "" : "disabled"}>Clear all</button>
+        <span class="results-meta">${rows.length} test${rows.length === 1 ? "" : "s"} recorded. Clearing browser data erases these, so download often.</span>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>When</th><th>Participant</th><th>Method</th><th>Test</th><th>Found</th><th>False pos.</th><th>Refused</th><th>Time used</th></tr></thead>
+          <tbody>${body || '<tr><td colspan="8">Nothing recorded yet.</td></tr>'}</tbody>
+        </table>
+      </div>
+    </section>`;
+  document.querySelector("#csvBtn").addEventListener("click", () => {
+    const blob = new Blob([buildCsv(loadResults())], { type: "text/csv" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `asteroid-study-results-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+  document.querySelector("#clearBtn").addEventListener("click", () => {
+    if (confirm("Delete every saved result from this device? Download the CSV first.")) {
+      try { localStorage.removeItem(STORE_KEY); } catch (e) {}
+      renderResults();
+    }
+  });
 }
 
 function renderWorkspace(slug, requestedTest = 1) {
@@ -141,14 +235,14 @@ function renderWorkspace(slug, requestedTest = 1) {
   }
   const testIndex = Math.min(N_TESTS, Math.max(1, Number(requestedTest) || 1));
 
+  teardown();
   state.markers = [];
   state.locked = false;
-  if (state.timer) { clearInterval(state.timer); state.timer = null; }
-  if (state.raf) { cancelAnimationFrame(state.raf); state.raf = null; }
-  if (state.audio) { state.audio.stop(); state.audio = null; }
-  state.engine = null;
   state.evalOut = { score: 0, conc: 0, speed: 0, angle: 0 };
   state.remaining = DEFAULT_SECONDS;
+  state.limit = DEFAULT_SECONDS;
+  state.refused = 0;
+  state.timerStarted = false;
 
   document.title = `${method.title} · Asteroid Detection Lab`;
   app.innerHTML = `
@@ -171,6 +265,7 @@ function renderWorkspace(slug, requestedTest = 1) {
       </div>
 
       <div class="trial-strip">
+        <span><b>Participant</b> ${esc(getParticipant()) || "not set"}</span>
         <span><b>Method</b> ${method.title}</span>
         <span><b>Test</b> ${String(testIndex).padStart(2, "0")} / ${String(N_TESTS).padStart(2, "0")}</span>
         <span class="trial-ready"><i aria-hidden="true"></i> <span id="markCount">0 marked</span></span>
@@ -358,6 +453,7 @@ function bindWorkspace(slug, testIndex) {
     const mins = Math.min(30, Math.max(1, Number(timerMinutes.value) || 2));
     timerMinutes.value = mins;
     state.remaining = mins * 60;
+    state.limit = mins * 60;
     setDisplay();
   });
 
@@ -370,6 +466,7 @@ function bindWorkspace(slug, testIndex) {
       return;
     }
     timerToggle.textContent = "Pause";
+    state.timerStarted = true;
     state.timer = setInterval(() => {
       state.remaining -= 1;
       setDisplay();
@@ -377,13 +474,13 @@ function bindWorkspace(slug, testIndex) {
         clearInterval(state.timer);
         state.timer = null;
         timerToggle.textContent = "Time up";
-        finish();
+        finish("timer");
       }
     }, 1000);
   });
 
   // ---- scoring -----------------------------------------------------------
-  async function finish() {
+  async function finish(reason = "view_results") {
     if (state.locked) return;
     state.locked = true;
     if (state.timer) { clearInterval(state.timer); state.timer = null; }
@@ -417,6 +514,23 @@ function bindWorkspace(slug, testIndex) {
     const present = asteroids.length;
     const found = asteroids.filter((a) => a.found).length;
     const falsePositives = state.markers.filter((m) => m.verdict === "fp").length;
+
+    saveResult({
+      timestamp: new Date().toISOString(),
+      participant: getParticipant(),
+      method: slug,
+      test: testIndex,
+      asteroids_present: present,
+      found,
+      false_positives: falsePositives,
+      duplicate_marks: duplicates,
+      marks_total: state.markers.length,
+      refused_presses: state.refused || 0,
+      time_limit_s: state.limit,
+      time_used_s: state.timerStarted ? state.limit - state.remaining : "",
+      ended_by: reason,
+      per_asteroid: asteroids.map((a) => `${a.id}:${a.snr_per_frame}:${a.tier}:${a.found ? 1 : 0}`).join("|"),
+    });
 
     truthPaths = asteroids;
     redrawMarkers(overlayForFrame());
@@ -467,15 +581,16 @@ function bindWorkspace(slug, testIndex) {
       <p class="results-meta">${level}</p>
       <p class="results-meta">Artifacts in this field: ${rec.artifacts.join(", ") || "none"}</p>
       ${duplicates ? `<p class="results-meta">${duplicates} extra mark${duplicates > 1 ? "s" : ""} landed on an asteroid you had already found — not counted as false positives.</p>` : ""}
+      <p class="results-meta">${getParticipant() ? `Saved under participant ${esc(getParticipant())}.` : "No participant ID set, so this was saved as unassigned. Set one on the home page."}</p>
       ${present ? '<p class="results-meta">Green rings are found, amber dashed rings are missed. Step through the frames to follow each one.</p>' : ""}`;
     document.querySelector("#fieldHint").textContent = "Answer locked";
   }
 
-  document.querySelector("#viewResults").addEventListener("click", finish);
+  document.querySelector("#viewResults").addEventListener("click", () => finish("view_results"));
   document.querySelector("#noneDetected").addEventListener("click", () => {
     state.markers = [];
     redrawMarkers();
-    finish();
+    finish("none_detected");
   });
 
   showFrame();
@@ -661,6 +776,7 @@ function setupAudio(slug, testIndex, stage, redrawMarkers) {
       hintEl.textContent =
         `Refused — score ${sc.toFixed(2)} is below the ${Sonify.FLOOR_MIN} floor. Not recorded.`;
       hintEl.className = "audio-hint audio-hint--refused";
+      state.refused = (state.refused || 0) + 1;
       return;
     }
     hintEl.className = "audio-hint";
@@ -678,7 +794,9 @@ function setupAudio(slug, testIndex, stage, redrawMarkers) {
 
 function route() {
   const match = location.hash.match(/^#\/method\/([a-z-]+)(?:\/test\/([1-8]))?$/);
-  if (match) renderWorkspace(match[1], match[2] || 1);
+  teardown();
+  if (location.hash === "#/results") renderResults();
+  else if (match) renderWorkspace(match[1], match[2] || 1);
   else renderHome();
   app.focus({ preventScroll: true });
   window.scrollTo({ top: 0, behavior: "instant" });
