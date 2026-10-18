@@ -331,6 +331,9 @@ function bindWorkspace(slug, testIndex) {
   // quietly score the study wrong.
   stage.addEventListener("click", (e) => {
     if (state.locked) return;
+    // listening methods mark through their own gated path (see setupAudio);
+    // letting a click through here would bypass the detection floor
+    if (AUDIO_METHODS[slug]) return;
     const rect = stage.getBoundingClientRect();
     state.markers.push({
       nx: (e.clientX - rect.left) / rect.width,
@@ -579,6 +582,21 @@ function setupAudio(slug, testIndex, stage, redrawMarkers) {
     const r = stage.getBoundingClientRect();
     moveTo((e.clientX - r.left) / r.width * FIELD_PX,
            (e.clientY - r.top) / r.height * FIELD_PX);
+  });
+
+  // A click marks exactly what space would: score the spot under the pointer
+  // right now (not the throttled value from up to 90 ms ago), then gate it.
+  stage.addEventListener("click", (e) => {
+    if (state.locked || !state.engine) return;
+    const r = stage.getBoundingClientRect();
+    moveTo((e.clientX - r.left) / r.width * FIELD_PX,
+           (e.clientY - r.top) / r.height * FIELD_PX);
+    const c = state.cursor;
+    state.evalOut = channel === "roam"
+      ? state.engine.roam(c.x, c.y)
+      : state.engine.plain(c.x, c.y);
+    scoreEl.textContent = state.evalOut.score.toFixed(2);
+    tryMark();
   });
 
   stage.tabIndex = 0;
