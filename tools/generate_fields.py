@@ -5,10 +5,10 @@ Design
 ------
 4 methods x 8 tests x 4 frames = 128 frames.
 
-Per method: 4 tests contain a moving asteroid, 4 contain only false-positive
-artifacts. The four asteroid tests step through a fixed signal-to-noise ladder
-(easy -> extreme), so difficulty is matched across methods while the actual
-star field, asteroid position and motion differ. A participant who does the
+Per method: 5 tests contain several moving asteroids (3-8 each) and 3 contain
+only false-positive artifacts. All four methods run the identical TEST_PLAN, so
+a test number means the same conditions everywhere, while the star field,
+positions and motions are drawn fresh per method. A participant who does the
 same test number under two methods must not be able to reuse the answer.
 
 Realism
@@ -26,6 +26,7 @@ Everything is seeded, so this script fully reproduces the dataset. Nothing
 needs to be stored except the PNGs it writes.
 """
 
+import hashlib
 import json
 import math
 import os
@@ -44,22 +45,35 @@ READ_NOISE = 6.0           # electrons RMS
 FWHM_BASE = 3.2            # seeing, pixels
 MARGIN = 46                # keep sources clear of the frame edge
 
-# Per-frame matched-filter SNR for each difficulty step. Shift-and-stack over four
-# frames gains a factor of 2, so "extreme" (3.0) lands near 6 when stacked:
-# out of reach by eye, reachable by the pipeline. That gap is the whole point
-# of the study, so these numbers decide what the experiment can show.
-LEVELS = {"easy": 12.0, "medium": 7.0, "hard": 4.5, "extreme": 3.0}
-LADDER = ["easy", "medium", "hard", "extreme"]
-
-# Which of the eight slots hold an asteroid, per method. Difficulty always
-# ascends, but the pattern differs so participants cannot learn "test 3 is
-# always the empty one" after the first method.
-ASTEROID_SLOTS = {
-    "conventional": [1, 3, 5, 7],
-    "sid":          [2, 3, 6, 8],
-    "blink":        [1, 4, 6, 7],
-    "automatic":    [2, 4, 5, 8],
+# The test plan. Every method runs this identical plan, so a given test number
+# means the same conditions in all four: the same count of asteroids and the
+# same set of brightnesses. Only the star field, positions and motions are
+# drawn fresh per method, so nobody can carry an answer from one method to
+# the next.
+#
+#   n     asteroids in the field (3-8)
+#   snr   MEAN per-frame matched-filter significance of those asteroids
+#
+# Tests 3, 5 and 6 are controls: artifacts only, no asteroid. Among the
+# asteroid tests, difficulty ascends 1 -> 8. Even the faintest is deliberately
+# "decently easy": the faintest asteroid ever validated on real data with
+# Sid's score (2015 RM287, score 2.43) sits near 12 sigma per frame, and
+# everything here is at or above 8 so it clears the 0.35 floor with margin.
+TEST_PLAN = {
+    1: {"n": 6, "snr": 25.0},
+    2: {"n": 4, "snr": 17.0},
+    3: None,
+    4: {"n": 7, "snr": 13.0},
+    5: None,
+    6: None,
+    7: {"n": 3, "snr": 10.0},
+    8: {"n": 5, "snr": 8.0},
 }
+# Brightness spread within one field: each asteroid is 0.85-1.15x the mean,
+# rescaled so the field's mean is exactly the planned value.
+SNR_SPREAD = (0.85, 1.15)
+MIN_ASTEROID_SEP = 45.0     # px between two asteroids, at every frame
+STAR_CLEARANCE = 18.0       # px kept clear of bright stars
 
 # Display stretch, in units of sky sigma. Fixed across every frame so that a
 # faint object looks equally faint everywhere; a per-image autostretch would
@@ -74,6 +88,17 @@ def sky_sigma():
 
 
 # ---------------------------------------------------------------- primitives
+
+def stable_seed(*parts):
+    """
+    Same value in every process and on every machine.
+
+    Python's built-in hash() of a str is randomised per run, so seeding from
+    it makes a "reproducible" generator produce different fields each time.
+    """
+    h = hashlib.sha256("|".join(map(str, parts)).encode()).digest()
+    return int.from_bytes(h[:4], "big")
+
 
 def add_psf(image, x, y, flux, fwhm):
     """Add a point source with a Gaussian PSF, normalised to `flux` total ADU."""
@@ -155,39 +180,53 @@ def build_starfield(rng, density):
     return stars
 
 
-def place_asteroid(rng, stars, level):
+def place_asteroids(rng, stars, n):
     """
-    Choose a start point and a linear motion that stays inside the frame.
+    Choose n linear tracks that stay inside the frame.
 
-    Harder levels are allowed to pass closer to real stars, which is how faint
-    movers actually get lost in practice.
+    Each track keeps clear of bright stars and of every other asteroid at all
+    four frames, so a participant's mark can only ever mean one object.
     """
-    min_sep = {"easy": 26.0, "medium": 20.0, "hard": 13.0, "extreme": 9.0}[level]
-    for _ in range(600):
-        speed = rng.uniform(2.6, 5.8)           # pixels per frame
-        theta = rng.uniform(0, 2 * math.pi)
-        dx, dy = speed * math.cos(theta), speed * math.sin(theta)
-        x = rng.uniform(MARGIN, SIZE - MARGIN)
-        y = rng.uniform(MARGIN, SIZE - MARGIN)
-        xs = [x + dx * f for f in range(N_FRAMES)]
-        ys = [y + dy * f for f in range(N_FRAMES)]
-        if not all(MARGIN <= px <= SIZE - MARGIN and MARGIN <= py <= SIZE - MARGIN
-                   for px, py in zip(xs, ys)):
-            continue
-        ok = True
-        for px, py in zip(xs, ys):
-            for sx, sy, sf in stars:
-                if sf > 2000 and math.hypot(px - sx, py - sy) < min_sep:
-                    ok = False
-                    break
-            if not ok:
-                break
-        if ok:
-            return list(zip(xs, ys)), (dx, dy)
-    # fall back to a centred path rather than failing the build
-    xs = [SIZE / 2 + 3.0 * f for f in range(N_FRAMES)]
-    ys = [SIZE / 2 + 2.0 * f for f in range(N_FRAMES)]
-    return list(zip(xs, ys)), (3.0, 2.0)
+    bright = [(sx, sy) for sx, sy, sf in stars if sf > 2000]
+    tracks = []
+    for _ in range(n):
+        placed = False
+        for _try in range(2000):
+            speed = rng.uniform(2.6, 5.8)           # pixels per frame
+            theta = rng.uniform(0, 2 * math.pi)
+            dx, dy = speed * math.cos(theta), speed * math.sin(theta)
+            x = rng.uniform(MARGIN, SIZE - MARGIN)
+            y = rng.uniform(MARGIN, SIZE - MARGIN)
+            path = [(x + dx * f, y + dy * f) for f in range(N_FRAMES)]
+            if not all(MARGIN <= px <= SIZE - MARGIN and MARGIN <= py <= SIZE - MARGIN
+                       for px, py in path):
+                continue
+            if any(math.hypot(px - sx, py - sy) < STAR_CLEARANCE
+                   for px, py in path for sx, sy in bright):
+                continue
+            if any(math.hypot(px - qx, py - qy) < MIN_ASTEROID_SEP
+                   for other in tracks for (px, py), (qx, qy) in zip(path, other["path"])):
+                continue
+            tracks.append({"path": path, "motion": (dx, dy)})
+            placed = True
+            break
+        if not placed:
+            raise RuntimeError("could not place asteroid without overlap")
+    return tracks
+
+
+def planned_snrs(slot, n, mean_snr):
+    """
+    The brightnesses for a test, identical in every method.
+
+    Seeded from the test number only (not the method), then rescaled so the
+    mean is exactly the plan. That is what lets all four methods honestly be
+    called "tested under the same conditions".
+    """
+    r = np.random.default_rng(stable_seed("brightness", slot))
+    m = r.uniform(SNR_SPREAD[0], SNR_SPREAD[1], size=n)
+    m = m / m.mean()
+    return [float(mean_snr * v) for v in m]
 
 
 def choose_artifacts(rng, has_asteroid):
@@ -311,24 +350,27 @@ def render_test(method, slot):
     Build one test's four frames as float arrays, plus everything that was
     injected into them.
 
-    Kept separate from PNG writing so the threshold analysis can measure the
-    real linear-flux frames. Measuring the 8-bit PNGs instead would fold the
-    display stretch into the noise statistics and quietly give wrong answers.
+    Kept separate from PNG writing so analysis can measure the real
+    linear-flux frames. Measuring the 8-bit PNGs instead would fold the
+    display stretch into the noise statistics.
     """
-    seed = abs(hash((method, slot))) % (2 ** 31)
+    seed = stable_seed("field", method, slot)
     rng = np.random.default_rng(seed)
 
-    has_asteroid = slot in ASTEROID_SLOTS[method]
-    level = LADDER[ASTEROID_SLOTS[method].index(slot)] if has_asteroid else None
+    plan = TEST_PLAN[slot]
+    has_asteroid = plan is not None
 
     density = float(rng.uniform(0.75, 1.2))
     stars = build_starfield(rng, density)
     artifacts = choose_artifacts(rng, has_asteroid)
     atruth = artifact_truth(rng, artifacts)
 
-    path, motion = ([], None)
+    asteroids = []
     if has_asteroid:
-        path, motion = place_asteroid(rng, stars, level)
+        snrs = planned_snrs(slot, plan["n"], plan["snr"])
+        for i, tr in enumerate(place_asteroids(rng, stars, plan["n"])):
+            asteroids.append({"id": i + 1, "snr": snrs[i],
+                              "path": tr["path"], "motion": tr["motion"]})
 
     frames, fwhms = [], []
     for frame in range(N_FRAMES):
@@ -340,9 +382,9 @@ def render_test(method, slot):
 
         render_artifacts(img, rng, artifacts, frame, atruth)
 
-        if has_asteroid:
-            px, py = path[frame]
-            add_psf(img, px, py, flux_for_snr(LEVELS[level], fwhm), fwhm)
+        for a in asteroids:
+            px, py = a["path"][frame]
+            add_psf(img, px, py, flux_for_snr(a["snr"], fwhm), fwhm)
 
         # noise last: photon noise on everything, then read noise
         img = rng.poisson(np.clip(img, 0, None)).astype(np.float64)
@@ -352,10 +394,10 @@ def render_test(method, slot):
         fwhms.append(fwhm)
 
     return {
-        "frames": frames, "fwhms": fwhms, "stars": stars, "path": path,
-        "motion": motion, "artifacts": artifacts, "artifact_truth": atruth,
-        "has_asteroid": has_asteroid, "level": level,
-        "density": density, "seed": seed,
+        "frames": frames, "fwhms": fwhms, "stars": stars,
+        "asteroids": asteroids, "artifacts": artifacts,
+        "artifact_truth": atruth, "has_asteroid": has_asteroid,
+        "plan": plan, "density": density, "seed": seed,
     }
 
 
@@ -366,31 +408,28 @@ def build_test(method, slot, out_root):
     out_dir = os.path.join(out_root, method, f"test-{slot:02d}")
     os.makedirs(out_dir, exist_ok=True)
 
-    frames_meta = []
     for i, img in enumerate(r["frames"]):
         to_png(img).save(os.path.join(out_dir, f"frame-{i + 1}.png"), optimize=True)
-        frames_meta.append({
-            "frame": i + 1,
-            "fwhm_px": round(r["fwhms"][i], 3),
-            "asteroid_xy": [round(r["path"][i][0], 2), round(r["path"][i][1], 2)]
-                            if r["has_asteroid"] else None,
-        })
 
-    level = r["level"]
-    motion = r["motion"]
+    asteroids = [{
+        "id": a["id"],
+        "snr_per_frame": round(a["snr"], 2),
+        "snr_stacked_4_frames": round(a["snr"] * 2, 2),
+        "motion_px_per_frame": [round(a["motion"][0], 3), round(a["motion"][1], 3)],
+        "path": [[round(px, 2), round(py, 2)] for px, py in a["path"]],
+    } for a in r["asteroids"]]
+
     return {
         "method": method,
         "test": slot,
         "has_asteroid": r["has_asteroid"],
-        "difficulty": level,
-        "target_snr_per_frame": LEVELS[level] if level else None,
-        "stacked_snr_4_frames": round(LEVELS[level] * 2, 2) if level else None,
-        "motion_px_per_frame": [round(motion[0], 3), round(motion[1], 3)]
-                               if motion else None,
+        "n_asteroids": len(asteroids),
+        "mean_snr_per_frame": r["plan"]["snr"] if r["plan"] else None,
+        "asteroids": asteroids,
         "star_density": round(r["density"], 3),
         "artifacts": r["artifacts"],
         "seed": r["seed"],
-        "frames": frames_meta,
+        "fwhm_px": [round(f, 3) for f in r["fwhms"]],
     }
 
 
@@ -401,12 +440,12 @@ def main():
 
     records = []
     for method in METHODS:
-        for slot in range(1, 9):
+        for slot in sorted(TEST_PLAN):
             rec = build_test(method, slot, out_root)
             records.append(rec)
-            tag = f"{rec['difficulty']} SNR {rec['target_snr_per_frame']}" \
-                  if rec["has_asteroid"] else "control"
-            print(f"{method:13s} test {slot}  {tag:22s} "
+            tag = (f"{rec['n_asteroids']} asteroids, mean {rec['mean_snr_per_frame']:g} sigma"
+                   if rec["has_asteroid"] else "control")
+            print(f"{method:13s} test {slot}  {tag:30s} "
                   f"artifacts={','.join(rec['artifacts'])}")
 
     truth = {
@@ -417,19 +456,21 @@ def main():
         "read_noise_e": READ_NOISE,
         "sky_sigma_adu": round(sky_sigma(), 3),
         "fwhm_base_px": FWHM_BASE,
-        "snr_ladder_matched_filter": LEVELS,
+        "test_plan": {str(k): v for k, v in TEST_PLAN.items()},
+        "snr_spread": list(SNR_SPREAD),
         "pipeline_threshold_sigma": 5.0,
         "note": ("Frames are registered: stars are fixed, only noise and the "
-                 "asteroid move. SNR is aperture SNR per frame; stacking four "
-                 "frames gains a factor of two."),
+                 "asteroids move. SNR is per-frame matched-filter significance; "
+                 "stacking four frames gains a factor of two. Every method runs "
+                 "the same plan: same asteroid count and brightnesses per test."),
         "tests": records,
     }
     with open(os.path.join(root, "data", "ground_truth.json"), "w") as f:
         json.dump(truth, f, indent=2)
 
-    n_ast = sum(1 for r in records if r["has_asteroid"])
-    print(f"\n{len(records)} tests, {len(records) * N_FRAMES} frames")
-    print(f"{n_ast} with asteroid, {len(records) - n_ast} controls")
+    n_ast = sum(r["n_asteroids"] for r in records)
+    print(f"\n{len(records)} tests, {len(records) * N_FRAMES} frames, "
+          f"{n_ast} injected asteroids")
 
 
 if __name__ == "__main__":

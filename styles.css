@@ -1055,3 +1055,35 @@ a { color: inherit; }
   margin: 2px 0 8px;
   accent-color: #6f9bff;
 }
+
+/* results for multi-asteroid fields */
+.results-verdict--mid { color: #f0c36a; }
+
+.marker--missed {
+  border-color: rgba(246, 187, 102, .95);
+}
+
+.results-list {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+}
+
+.results-list li {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 10px;
+  align-items: baseline;
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(13, 18, 28, .8);
+  color: #9aa7bd;
+  font: 500 .66rem "DM Mono", monospace;
+}
+
+.results-list b { min-width: 46px; text-align: right; font-weight: 600; }
+.results-list .is-found b { color: #6fe3a0; }
+.results-list .is-missed b { color: #f0c36a; }

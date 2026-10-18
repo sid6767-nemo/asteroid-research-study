@@ -273,6 +273,7 @@ function bindWorkspace(slug, testIndex) {
   const pad = (n) => String(n).padStart(2, "0");
 
   let frame = 1;
+  let truthPaths = null;      // set once results are shown
 
   // All four frames are in the DOM at once and switched by visibility. A
   // decode flash from swapping src would read as part of the blink itself,
@@ -282,6 +283,8 @@ function bindWorkspace(slug, testIndex) {
     counter.textContent = `Frame ${pad(frame)} / ${pad(N_FRAMES)}`;
     const bf = document.querySelector("#blinkFrame");
     if (bf) bf.textContent = `${frame} / ${N_FRAMES}`;
+    // once answers are revealed, the rings follow the frame being viewed
+    if (truthPaths) redrawMarkers(overlayForFrame());
   };
   const stepFrame = (n) => { frame = n; showFrame(); };
 
@@ -316,10 +319,10 @@ function bindWorkspace(slug, testIndex) {
     if (truthOverlay) {
       truthOverlay.forEach((pt) => {
         const el = document.createElement("span");
-        el.className = "marker marker--truth";
+        el.className = "marker marker--truth" + (pt.found ? "" : " marker--missed");
         el.style.left = `${(pt.x / FIELD_PX) * 100}%`;
         el.style.top = `${(pt.y / FIELD_PX) * 100}%`;
-        el.title = "Actual asteroid position";
+        el.title = `Asteroid ${pt.id} — ${pt.found ? "found" : "missed"}`;
         layer.appendChild(el);
       });
     }
@@ -387,53 +390,80 @@ function bindWorkspace(slug, testIndex) {
     const rec = truth.tests.find(
       (t) => t.method === slug && t.test === testIndex);
 
-    // A mark counts if it lands near the asteroid in ANY frame: participants
+    // A mark counts if it lands near an asteroid in ANY frame: participants
     // may well mark the position they saw it in, not the one on screen now.
-    const positions = rec.has_asteroid
-      ? rec.frames.map((f) => ({ x: f.asteroid_xy[0], y: f.asteroid_xy[1] }))
-      : [];
+    // Each asteroid is credited once. A second mark on one already found is a
+    // duplicate: not a false positive, and not an extra detection.
+    const asteroids = rec.asteroids.map((a) => ({ ...a, found: false }));
+    let duplicates = 0;
 
-    let hit = false;
     state.markers.forEach((mk) => {
       const px = mk.nx * FIELD_PX;
       const py = mk.ny * FIELD_PX;
-      const near = positions.some(
-        (p) => Math.hypot(px - p.x, py - p.y) <= MATCH_RADIUS_PX);
-      mk.verdict = near ? "hit" : "fp";
-      if (near) hit = true;
+      let best = null, bestDist = Infinity;
+      asteroids.forEach((a) => {
+        const d = Math.min(...a.path.map(([x, y]) => Math.hypot(px - x, py - y)));
+        if (d <= MATCH_RADIUS_PX && d < bestDist) { best = a; bestDist = d; }
+      });
+      if (!best) { mk.verdict = "fp"; return; }
+      mk.verdict = "hit";
+      if (best.found) duplicates += 1; else best.found = true;
     });
 
+    const present = asteroids.length;
+    const found = asteroids.filter((a) => a.found).length;
     const falsePositives = state.markers.filter((m) => m.verdict === "fp").length;
-    const present = rec.has_asteroid ? 1 : 0;
-    const found = hit ? 1 : 0;
 
-    redrawMarkers(positions.length ? [positions[frame - 1]] : null);
-    showResults(rec, present, found, falsePositives);
+    truthPaths = asteroids;
+    redrawMarkers(overlayForFrame());
+    showResults(rec, asteroids, present, found, falsePositives, duplicates);
   }
 
-  function showResults(rec, present, found, fp) {
+  function overlayForFrame() {
+    return truthPaths.map((a) => ({
+      id: a.id, found: a.found,
+      x: a.path[frame - 1][0], y: a.path[frame - 1][1],
+    }));
+  }
+
+  function showResults(rec, asteroids, present, found, fp, duplicates) {
     const box = document.querySelector("#resultsBox");
-    const verdictText = present
-      ? (found ? "Detected" : "Missed")
-      : (fp ? "False alarm" : "Correct rejection");
-    const level = rec.has_asteroid
-      ? `${rec.difficulty} · ${rec.target_snr_per_frame}σ per frame · ${rec.stacked_snr_4_frames}σ stacked`
+
+    let verdictText, tone;
+    if (!present) {
+      verdictText = fp ? "False alarm" : "Correct rejection";
+      tone = fp ? "bad" : "good";
+    } else {
+      verdictText = `Found ${found} of ${present}`;
+      tone = found === present && !fp ? "good" : (found === 0 ? "bad" : "mid");
+    }
+
+    const level = present
+      ? `${present} asteroids · mean ${rec.mean_snr_per_frame}σ per frame · ${(rec.mean_snr_per_frame * 2).toFixed(0)}σ stacked`
       : "control — no asteroid present";
+
+    const rows = asteroids.map((a) => `
+      <li class="${a.found ? "is-found" : "is-missed"}">
+        <span>Asteroid ${a.id}</span>
+        <span>${a.snr_per_frame}σ</span>
+        <b>${a.found ? "found" : "missed"}</b>
+      </li>`).join("");
 
     box.hidden = false;
     box.innerHTML = `
       <h3>Results</h3>
-      <p class="results-verdict results-verdict--${present ? (found ? "good" : "bad") : (fp ? "bad" : "good")}">${verdictText}</p>
+      <p class="results-verdict results-verdict--${tone}">${verdictText}</p>
       <div class="results-grid">
         <div><span>Actually present</span><b>${present}</b></div>
         <div><span>You detected</span><b>${found}</b></div>
         <div><span>False positives</span><b>${fp}</b></div>
         <div><span>Marks placed</span><b>${state.markers.length}</b></div>
       </div>
+      ${present ? `<ul class="results-list" aria-label="Each asteroid in this field">${rows}</ul>` : ""}
       <p class="results-meta">${level}</p>
       <p class="results-meta">Artifacts in this field: ${rec.artifacts.join(", ") || "none"}</p>
-      ${present && found ? '<p class="results-meta">Green ring shows the true position in the current frame.</p>' : ""}
-      ${present && !found ? '<p class="results-meta">Green ring shows where it actually was — step frames to track it.</p>' : ""}`;
+      ${duplicates ? `<p class="results-meta">${duplicates} extra mark${duplicates > 1 ? "s" : ""} landed on an asteroid you had already found — not counted as false positives.</p>` : ""}
+      ${present ? '<p class="results-meta">Green rings are found, amber dashed rings are missed. Step through the frames to follow each one.</p>' : ""}`;
     document.querySelector("#fieldHint").textContent = "Answer locked";
   }
 

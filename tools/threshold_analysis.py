@@ -74,46 +74,46 @@ for k in KS:
     print(f"{k:5.1f} {mean:16.2f} {theory:14.2f}   {mean * 128:8.1f}{flag}")
 
 
-# ------------------------------------------- 2. recovery by difficulty level
+# ------------------------------------------- 2. recovery by test number
 print("\n\nASTEROID RECOVERY AT THE PIPELINE'S 5-SIGMA THRESHOLD")
-print("(single frame vs ideal 4-frame shift-and-stack)\n")
+print("(per asteroid; single frame vs ideal 4-frame shift-and-stack)\n")
 
-by_level = {lvl: {"single": [], "stacked": []} for lvl in G.LADDER}
-
+by_test = {}
 for method in G.METHODS:
-    for slot in G.ASTEROID_SLOTS[method]:
+    for slot, plan in G.TEST_PLAN.items():
+        if plan is None:
+            continue
         r = G.render_test(method, slot)
-        lvl = r["level"]
-        frames, fwhms, path = r["frames"], r["fwhms"], r["path"]
+        frames, fwhms = r["frames"], r["fwhms"]
+        for a in r["asteroids"]:
+            path = a["path"]
+            d = by_test.setdefault(slot, {"single": [], "stacked": [], "snr": []})
+            d["snr"].append(a["snr"])
 
-        # single frame: is there a >=5 sigma peak on the asteroid?
-        for img, fwhm, (ax, ay) in zip(frames, fwhms, path):
-            f = matched_filter(img, fwhm)
-            s = robust_sigma(f)
-            y0, y1 = int(ay) - 2, int(ay) + 3
-            x0, x1 = int(ax) - 2, int(ax) + 3
-            by_level[lvl]["single"].append(f[y0:y1, x0:x1].max() / s >= PIPELINE_K)
+            # single frame: a >=5 sigma matched-filter peak on the asteroid
+            for img, fwhm, (ax, ay) in zip(frames, fwhms, path):
+                f = matched_filter(img, fwhm)
+                s_ = robust_sigma(f)
+                d["single"].append(
+                    f[int(ay) - 2:int(ay) + 3, int(ax) - 2:int(ax) + 3].max() / s_
+                    >= PIPELINE_K)
 
-        # stack along the true trajectory: align each frame on the asteroid
-        ref = path[0]
-        acc = np.zeros_like(frames[0])
-        for img, (ax, ay) in zip(frames, path):
-            acc += np.roll(np.roll(img, int(round(ref[1] - ay)), 0),
-                           int(round(ref[0] - ax)), 1)
-        acc /= len(frames)
-        f = matched_filter(acc, float(np.mean(fwhms)))
-        s = robust_sigma(f)
-        y0, y1 = int(ref[1]) - 2, int(ref[1]) + 3
-        x0, x1 = int(ref[0]) - 2, int(ref[0]) + 3
-        by_level[lvl]["stacked"].append(f[y0:y1, x0:x1].max() / s >= PIPELINE_K)
+            # stacked: align the frames on this asteroid's own track
+            ref = path[0]
+            acc = np.zeros_like(frames[0])
+            for img, (ax, ay) in zip(frames, path):
+                acc += np.roll(np.roll(img, int(round(ref[1] - ay)), 0),
+                               int(round(ref[0] - ax)), 1)
+            acc /= len(frames)
+            f = matched_filter(acc, float(np.mean(fwhms)))
+            s_ = robust_sigma(f)
+            d["stacked"].append(
+                f[int(ref[1]) - 2:int(ref[1]) + 3, int(ref[0]) - 2:int(ref[0]) + 3].max()
+                / s_ >= PIPELINE_K)
 
-print(f"{'level':>9} {'SNR/frame':>10} {'single-frame':>14} {'stacked x4':>12}")
-print("-" * 50)
-for lvl in G.LADDER:
-    d = by_level[lvl]
-    sing = 100 * np.mean(d["single"])
-    stak = 100 * np.mean(d["stacked"])
-    print(f"{lvl:>9} {G.LEVELS[lvl]:10.1f} {sing:13.0f}% {stak:11.0f}%")
-
-print("\nSingle-frame is over all 4 frames of all 4 tests at that level "
-      "(16 chances); stacked is one chance per test (4).")
+print(f"{'test':>5} {'asteroids':>10} {'mean SNR':>9} {'single-frame':>14} {'stacked x4':>12}")
+print("-" * 56)
+for slot in sorted(by_test):
+    d = by_test[slot]
+    print(f"{slot:>5} {len(d['snr']):10d} {np.mean(d['snr']):9.1f} "
+          f"{100 * np.mean(d['single']):13.0f}% {100 * np.mean(d['stacked']):11.0f}%")
