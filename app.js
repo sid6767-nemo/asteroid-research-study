@@ -190,8 +190,11 @@ function renderWorkspace(slug, requestedTest = 1) {
         <section class="sky-panel" aria-label="Telescope field, test ${testIndex}">
           <div class="sky-stage">
             <div class="field-frame" id="skyStage">
-              <img id="fieldImage" alt="Telescope frame ${testIndex}, frame 1 of ${N_FRAMES}"
-                   src="data/fields/${slug}/test-${String(testIndex).padStart(2, "0")}/frame-1.png">
+              ${Array.from({ length: N_FRAMES }, (_, i) => `
+                <img class="field-img${i === 0 ? " is-visible" : ""}" data-frame="${i + 1}"
+                     alt="${i === 0 ? `Telescope field, test ${testIndex}` : ""}"
+                     ${i === 0 ? "" : 'aria-hidden="true"'}
+                     src="data/fields/${slug}/test-${String(testIndex).padStart(2, "0")}/frame-${i + 1}.png">`).join("")}
               <div class="marker-layer" id="markerLayer"></div>
             </div>
           </div>
@@ -220,6 +223,16 @@ function renderWorkspace(slug, requestedTest = 1) {
             <li><b>3</b><span>Click a mark again to remove it. Then view your results.</span></li>
           </ol>
           <div class="control-divider"></div>
+          <div id="blinkBox" class="audio-box" hidden>
+            <button id="blinkToggle" type="button" class="audio-start">Play blink</button>
+            <div class="audio-readout">
+              <div><span>Frame</span><b id="blinkFrame">1 / 4</b></div>
+              <div><span>Interval</span><b id="blinkRate">0.50 s</b></div>
+            </div>
+            <input id="blinkInterval" type="range" min="100" max="1500" step="50" value="500"
+                   aria-label="Blink interval in milliseconds">
+            <p class="audio-hint">Frames are aligned, so stars sit still and only a moving object jumps. Click the jumping point to mark it.</p>
+          </div>
           <div id="audioBox" class="audio-box" hidden>
             <button id="audioStart" type="button" class="audio-start">Start listening</button>
             <div class="audio-readout">
@@ -249,7 +262,7 @@ function formatTime(seconds) {
 }
 
 function bindWorkspace(slug, testIndex) {
-  const img = document.querySelector("#fieldImage");
+  const imgs = [...document.querySelectorAll(".field-img")];
   const stage = document.querySelector("#skyStage");
   const layer = document.querySelector("#markerLayer");
   const counter = document.querySelector("#frameCounter");
@@ -260,18 +273,17 @@ function bindWorkspace(slug, testIndex) {
   const pad = (n) => String(n).padStart(2, "0");
 
   let frame = 1;
-  const frameSrc = (n) =>
-    `data/fields/${slug}/test-${pad(testIndex)}/frame-${n}.png`;
 
-  // Preload so stepping between frames is instant — a stutter here would be
-  // mistaken for the blink itself and would bias the visual method.
-  for (let n = 1; n <= N_FRAMES; n += 1) new Image().src = frameSrc(n);
-
+  // All four frames are in the DOM at once and switched by visibility. A
+  // decode flash from swapping src would read as part of the blink itself,
+  // which is exactly the signal this method asks people to judge.
   const showFrame = () => {
-    img.src = frameSrc(frame);
-    img.alt = `Telescope frame ${testIndex}, frame ${frame} of ${N_FRAMES}`;
+    imgs.forEach((im, i) => im.classList.toggle("is-visible", i === frame - 1));
     counter.textContent = `Frame ${pad(frame)} / ${pad(N_FRAMES)}`;
+    const bf = document.querySelector("#blinkFrame");
+    if (bf) bf.textContent = `${frame} / ${N_FRAMES}`;
   };
+  const stepFrame = (n) => { frame = n; showFrame(); };
 
   document.querySelector("#previousFrame").addEventListener("click", () => {
     frame = frame === 1 ? N_FRAMES : frame - 1;
@@ -434,6 +446,51 @@ function bindWorkspace(slug, testIndex) {
   setDisplay();
 
   if (AUDIO_METHODS[slug]) setupAudio(slug, testIndex, stage, redrawMarkers);
+  if (slug === "blink") setupBlink(() => frame, stepFrame);
+}
+
+/* ---------------------------------------------------------------- blink --
+ * Visual blinking: cycle the aligned frames so a moving object jumps while
+ * the stars stay put. Interval is adjustable because the rate that makes a
+ * mover pop is personal, and a fixed rate would be testing the rate as much
+ * as the method.
+ */
+function setupBlink(getFrame, stepFrame) {
+  const box = document.querySelector("#blinkBox");
+  const toggle = document.querySelector("#blinkToggle");
+  const slider = document.querySelector("#blinkInterval");
+  const rateEl = document.querySelector("#blinkRate");
+  box.hidden = false;
+
+  let timer = null;
+
+  const showRate = () => {
+    rateEl.textContent = `${(Number(slider.value) / 1000).toFixed(2)} s`;
+  };
+
+  const stop = () => {
+    if (timer) { clearInterval(timer); timer = null; }
+    toggle.textContent = "Play blink";
+  };
+
+  const start = () => {
+    stop();
+    timer = setInterval(() => {
+      if (state.locked) { stop(); return; }
+      stepFrame(getFrame() === N_FRAMES ? 1 : getFrame() + 1);
+    }, Number(slider.value));
+    toggle.textContent = "Pause blink";
+  };
+
+  toggle.addEventListener("click", () => (timer ? stop() : start()));
+  slider.addEventListener("input", () => {
+    showRate();
+    if (timer) start();            // restart so the new rate takes effect now
+  });
+
+  // stop the loop when leaving the test, or it keeps firing on the next one
+  window.addEventListener("hashchange", stop, { once: true });
+  showRate();
 }
 
 /* ---------------------------------------------------------------- audio --
