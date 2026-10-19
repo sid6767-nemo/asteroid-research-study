@@ -552,12 +552,16 @@ function bindWorkspace(slug, testIndex) {
       // A mark belongs to the frame it was made on. Showing it on the others
       // covered the asteroid's next position, so a click there deleted the old
       // mark instead of adding a new one. Once answers are revealed, all show.
-      if (!state.locked && mk.frame !== frame) return;
+      // A tracked candidate (Method B) is one object followed through all four
+      // frames, so its circle follows it: on frame k it sits where the tracker
+      // put it on frame k. Any other mark shows only on the frame it was made on.
+      const at = mk.track && mk.track[frame - 1];
+      if (!at && !state.locked && mk.frame !== frame) return;
       const el = document.createElement("button");
       el.type = "button";
       el.className = "marker" + (mk.verdict ? ` marker--${mk.verdict}` : "");
-      el.style.left = `${mk.nx * 100}%`;
-      el.style.top = `${mk.ny * 100}%`;
+      el.style.left = `${(at ? at[0] / FIELD_PX : mk.nx) * 100}%`;
+      el.style.top = `${(at ? at[1] / FIELD_PX : mk.ny) * 100}%`;
       el.title = state.locked ? (mk.verdict || "") : "Click to remove";
       if (!state.locked) {
         el.addEventListener("click", (e) => {
@@ -732,6 +736,7 @@ function bindWorkspace(slug, testIndex) {
       marks_json: JSON.stringify(state.markers.map((m) => ({
         x: +(m.nx * FIELD_PX).toFixed(1), y: +(m.ny * FIELD_PX).toFixed(1), f: m.frame,
         s: m.score === undefined ? null : +m.score.toFixed(2), v: m.verdict,
+        track: m.track ? m.track.map((p) => [+p[0].toFixed(1), +p[1].toFixed(1)]) : undefined,
       }))),
     });
 
