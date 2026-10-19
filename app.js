@@ -58,8 +58,21 @@ const TIER_LABEL = { borderline: "borderline", below_noise: "below noise" };
 // localStorage can be wiped by clearing site data, so export the CSV often.
 const STORE_KEY = "adl.results.v1";
 const PID_KEY = "adl.participant";
-const getParticipant = () => { try { return localStorage.getItem(PID_KEY) || ""; } catch (e) { return ""; } };
-const setParticipant = (v) => { try { localStorage.setItem(PID_KEY, v.trim()); } catch (e) {} };
+// Who is taking the test: a group plus a number, giving IDs like "astronomer3".
+// No names are ever stored. The group is a single choice; vision and hearing are
+// separate ticks because someone can be an astronomer and also blind.
+const GROUPS = [
+  { slug: "participant", label: "Participant" },
+  { slug: "amateur", label: "Amateur astronomer" },
+  { slug: "student", label: "Student (astronomy or physics)" },
+  { slug: "astronomer", label: "Astronomer / astrophysicist" },
+];
+const lsGet = (k) => { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+const getGroup = () => lsGet("adl.group");
+const getNum = () => lsGet("adl.pnum");
+const getFlag = (k) => (lsGet(k) === "1" ? "yes" : "no");
+const getParticipant = () => (getGroup() && getNum() ? `${getGroup()}${getNum()}` : "");
 const loadResults = () => { try { return JSON.parse(localStorage.getItem(STORE_KEY) || "[]"); } catch (e) { return []; } };
 function saveResult(row) {
   const all = loadResults();
@@ -85,7 +98,7 @@ function nextTestFor(slug) {
   return null;
 }
 
-const CSV_COLUMNS = ["timestamp", "participant", "method", "test", "asteroids_present",
+const CSV_COLUMNS = ["timestamp", "participant", "group", "vision_impaired", "hearing_difficulty", "method", "test", "asteroids_present",
   "found", "false_positives", "duplicate_marks", "marks_total", "refused_presses",
   "time_limit_s", "time_used_s", "ended_by", "per_asteroid", "audio_device", "marks_json"];
 function buildCsv(rows) {
@@ -174,14 +187,29 @@ function renderHome(notice) {
       ${notice ? `<p class="notice-line">${esc(notice)}</p>` : ""}
 
       <div class="pid-box">
-        <label for="pid">Participant ID</label>
-        <input id="pid" type="text" maxlength="24" autocomplete="off" placeholder="e.g. P01 (no names)" value="${esc(getParticipant())}">
-        <label for="audioDev">Listening with</label>
-        <select id="audioDev">
-          ${["", "Headphones", "Speakers", "Not sure"].map((o) => `<option value="${o}"${getAudio() === o ? " selected" : ""}>${o || "choose…"}</option>`).join("")}
-        </select>
-        ${notice ? '<button id="pidGo" type="button" class="audio-start">Start</button>' : ""}
-        ${researcher ? '<a href="#/results">Saved results →</a>' : ""}
+        <div class="pid-row">
+          <span class="pid-label">I am a</span>
+          <div class="seg" role="radiogroup" aria-label="Who is taking the test">
+            ${GROUPS.map((g) => `<button type="button" role="radio" class="seg-btn${getGroup() === g.slug ? " is-on" : ""}" aria-checked="${getGroup() === g.slug}" data-group="${g.slug}">${g.label}</button>`).join("")}
+          </div>
+        </div>
+        <div class="pid-row">
+          <label class="pid-label" for="pnum">Number</label>
+          <input id="pnum" type="number" min="1" max="999" inputmode="numeric" placeholder="1" value="${esc(getNum())}">
+          <span class="pid-preview">Your ID: <b id="pidPreview"></b></span>
+        </div>
+        <div class="pid-row">
+          <label class="pid-label" for="audioDev">Listening with</label>
+          <select id="audioDev">
+            ${["", "Headphones", "Speakers", "Not sure"].map((o) => `<option value="${o}"${getAudio() === o ? " selected" : ""}>${o || "choose…"}</option>`).join("")}
+          </select>
+          <label class="chk"><input type="checkbox" id="vis"${lsGet("adl.vis") === "1" ? " checked" : ""}> Blind or low vision</label>
+          <label class="chk"><input type="checkbox" id="hear"${lsGet("adl.hear") === "1" ? " checked" : ""}> Hearing difficulty</label>
+        </div>
+        <div class="pid-row">
+          ${notice ? '<button id="pidGo" type="button" class="audio-start">Start</button>' : ""}
+          ${researcher ? '<a href="#/results">Saved results →</a>' : ""}
+        </div>
       </div>
 
       <p class="section-label">Methods</p>
@@ -201,11 +229,27 @@ function renderHome(notice) {
         <span><strong>About this study.</strong> The pictures are synthetic, with hidden asteroids. There is no right way to search; work however feels natural. Your results are saved on this device, and at the end you can download a file to send back.</span>
       </aside>
     </section>`;
-  document.querySelector("#pid").addEventListener("input", (e) => setParticipant(e.target.value));
+  const preview = () => { document.querySelector("#pidPreview").textContent = getParticipant() || "—"; };
+  preview();
+  document.querySelectorAll(".seg-btn").forEach((btn) => btn.addEventListener("click", () => {
+    lsSet("adl.group", btn.dataset.group);
+    document.querySelectorAll(".seg-btn").forEach((b) => {
+      const on = b === btn;
+      b.classList.toggle("is-on", on);
+      b.setAttribute("aria-checked", on);
+    });
+    preview();
+  }));
+  document.querySelector("#pnum").addEventListener("input", (e) => {
+    const n = String(Math.max(0, Math.min(999, parseInt(e.target.value, 10) || 0)));
+    lsSet("adl.pnum", n === "0" ? "" : n);
+    preview();
+  });
   document.querySelector("#audioDev").addEventListener("change", (e) => setAudio(e.target.value));
+  document.querySelector("#vis").addEventListener("change", (e) => lsSet("adl.vis", e.target.checked ? "1" : "0"));
+  document.querySelector("#hear").addEventListener("change", (e) => lsSet("adl.hear", e.target.checked ? "1" : "0"));
   const go = document.querySelector("#pidGo");
   if (go) go.addEventListener("click", () => {
-    setParticipant(document.querySelector("#pid").value);
     if (!getParticipant()) return;
     const target = state.afterId || "#/";
     state.afterId = null;
@@ -610,6 +654,9 @@ function bindWorkspace(slug, testIndex) {
     saveResult({
       timestamp: new Date().toISOString(),
       participant: getParticipant(),
+      group: getGroup(),
+      vision_impaired: getFlag("adl.vis"),
+      hearing_difficulty: getFlag("adl.hear"),
       method: slug,
       test: testIndex,
       asteroids_present: present,
@@ -1093,7 +1140,7 @@ function route() {
   if ((match || sum) && !getParticipant() && !isResearcher()) {
     // every saved row needs an owner, so no ID means no tests
     state.afterId = hash;
-    renderHome("Please enter a participant ID to begin.");
+    renderHome("Please choose who you are and a number to begin.");
   } else if (hash === "#/results") renderResults();
   else if (sum) renderSummary(sum[1]);
   else if (match) renderWorkspace(match[1], match[2] || 1);

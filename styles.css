@@ -1155,3 +1155,17 @@ a { color: inherit; }
 .chip.is-found { border-color: rgba(111,227,160,.5); color: #6fe3a0; }
 .chip.is-missed { border-color: rgba(246,187,102,.45); color: #f0c36a; }
 @media (max-width: 640px) { .tally { grid-template-columns: 1fr; } }
+
+/* who-is-taking-it: group toggle + number */
+.pid-box { flex-direction: column; align-items: stretch; gap: 12px; }
+.pid-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.pid-label { min-width: 92px; color: #9aa7bd; font: 500 .62rem "DM Mono", monospace; letter-spacing: .1em; text-transform: uppercase; }
+.seg { display: flex; flex-wrap: wrap; gap: 8px; }
+.seg-btn { padding: 8px 14px; border: 1px solid var(--line); border-radius: 999px; background: rgba(8,11,18,.9); color: #9aa7bd; font: 600 .78rem "Manrope", sans-serif; cursor: pointer; transition: border-color .15s, background .15s, color .15s; }
+.seg-btn:hover { border-color: rgba(140,180,255,.5); color: #dce6fb; }
+.seg-btn.is-on { border-color: rgba(140,180,255,.8); background: rgba(60,100,190,.28); color: #fff; }
+.pid-box #pnum { width: 90px; }
+.pid-preview { color: #78849a; font-size: .78rem; }
+.pid-preview b { color: #8fb0ff; font: 600 .85rem "DM Mono", monospace; }
+.chk { display: inline-flex; align-items: center; gap: 6px; color: #9aa7bd; font-size: .76rem; cursor: pointer; }
+.chk input { accent-color: #6f9bff; }
