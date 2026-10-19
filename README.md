@@ -15,6 +15,14 @@ Fields are pre-generated PNGs (`tools/generate_fields.py`, see `data/README.md`)
 
 **Running a session.** Participants enter an ID (no names) and say whether they use headphones or speakers, then do the eight tests of a method. Method names are neutral (A = visual blinking, B = interactive shift-and-stack, C = conventional sonification; the slug appears only in the saved data). The clock (two minutes) starts on the first action, frames change with keys 1-4 or , and . (arrow keys too in Method A, where they are free), and no answers are shown per test. After all eight tests a summary counts up asteroids discovered, asteroids there and false alarms, with a "Detailed review" and a "Download my results" file. Each test can be taken once per participant. Remote participants' data stays in their own browser, so ask them to send the downloaded file back.
 
+**Database.** Each finished test is also sent to a private Vercel Blob store (`asteroid-study-data`), one file per participant and method, overwritten on every send so a retry cannot duplicate anything. A failed send stays queued and retries on the next screen. Participants are told plainly that their ID, group and answers are sent; no names are collected. The key for the researcher-only endpoint is `RESEARCHER_KEY` in Vercel, with a local copy in the git-ignored `.env.researcher`.
+
+- Everything as one CSV: `/api/export?key=<key>` (or the "Download everyone" button on `#/results`).
+- Clear a participant's files, for example your own test runs: `/api/export?key=<key>&delete=participant1`.
+- Runs made in researcher mode are never sent.
+
+IDs are a group plus a number: `participant`, `amateur`, `student` or `astronomer`, e.g. `astronomer3`. Vision and hearing are separate optional ticks.
+
 **Researcher mode.** Open `#/researcher` (and `#/researcher-off`) to see answers after every test, retake tests, change the time limit, see Method D and reach `#/results` (every row stored on the device, with CSV export). Saved rows hold counts, refused presses, time used, a per-asteroid found/missed string, the audio device, and every mark with its position, frame, score and verdict. Data lives in the browser's localStorage and nothing leaves the device, so export after every session.
 
 **Not yet implemented:** the automatic shift-and-stack method still runs no search. There is no speech guidance in the listening methods, no practice test, and results are shown to the participant after every test. Marks belong to the frame they were made on and are hidden on the others.
