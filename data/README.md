@@ -192,7 +192,11 @@ A mark counts if it lands within 18 px of an asteroid in **any** of the four
 frames (people mark where they saw it, not where the screen is now). Each
 asteroid is credited once. A second mark on an asteroid already found is a
 duplicate: not a false positive, not an extra detection. Everything else is a
-false positive.
+false positive, but **a wrong object marked in several frames counts once**: wrong
+marks within 30 px of each other are one false alarm (`false_positives`), and the
+raw click count is kept as `false_alarm_marks`. Without this a single wrong guess,
+tracked across four frames, scored as four false alarms. Rows saved before this
+rule can be corrected with `python3 tools/rescore_export.py export.csv`.
 
 ## Limits worth knowing
 

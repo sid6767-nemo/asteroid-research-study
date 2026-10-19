@@ -90,6 +90,23 @@ function saveResult(row) {
 // database. Each send carries ALL of that participant's rows for the method and
 // overwrites the same file, so retrying can never duplicate anything. A send that
 // fails (offline, server down) stays queued and is retried on the next screen.
+// A moving object marked once in each frame is ONE candidate. Counting every
+// click scored a single wrong guess as four false alarms. Wrong marks that sit
+// within FALSE_CLUSTER_PX of each other (single-link) are one false alarm.
+const FALSE_CLUSTER_PX = 30;
+function countCandidates(points) {
+  const parent = points.map((_, i) => i);
+  const find = (i) => (parent[i] === i ? i : (parent[i] = find(parent[i])));
+  for (let i = 0; i < points.length; i += 1) {
+    for (let j = i + 1; j < points.length; j += 1) {
+      if (Math.hypot(points[i][0] - points[j][0], points[i][1] - points[j][1]) <= FALSE_CLUSTER_PX) {
+        parent[find(i)] = find(j);
+      }
+    }
+  }
+  return new Set(points.map((_, i) => find(i))).size;
+}
+
 const getDirty = () => { try { return JSON.parse(localStorage.getItem("adl.dirty") || "[]"); } catch (e) { return []; } };
 const setDirty = (a) => lsSet("adl.dirty", JSON.stringify(a));
 async function flushSync() {
@@ -130,7 +147,7 @@ function nextTestFor(slug) {
 }
 
 const CSV_COLUMNS = ["timestamp", "participant", "group", "vision_impaired", "hearing_difficulty", "method", "test", "asteroids_present",
-  "found", "false_positives", "duplicate_marks", "marks_total", "refused_presses",
+  "found", "false_positives", "false_alarm_marks", "duplicate_marks", "marks_total", "refused_presses",
   "time_limit_s", "time_used_s", "ended_by", "per_asteroid", "audio_device", "marks_json"];
 function buildCsv(rows) {
   const cell = (v) => {
@@ -686,7 +703,8 @@ function bindWorkspace(slug, testIndex) {
 
     const present = asteroids.length;
     const found = asteroids.filter((a) => a.found).length;
-    const falsePositives = state.markers.filter((m) => m.verdict === "fp").length;
+    const falseMarks = state.markers.filter((m) => m.verdict === "fp");
+    const falsePositives = countCandidates(falseMarks.map((m) => [m.nx * FIELD_PX, m.ny * FIELD_PX]));
 
     saveResult({
       timestamp: new Date().toISOString(),
@@ -699,6 +717,7 @@ function bindWorkspace(slug, testIndex) {
       asteroids_present: present,
       found,
       false_positives: falsePositives,
+      false_alarm_marks: falseMarks.length,
       duplicate_marks: duplicates,
       marks_total: state.markers.length,
       refused_presses: state.refused || 0,
