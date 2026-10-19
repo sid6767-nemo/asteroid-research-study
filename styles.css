@@ -1179,3 +1179,5 @@ a { color: inherit; }
 .db-heading { margin: 26px 0 10px; color: #e7edf8; font-size: 1.05rem; }
 .notice-card--wide { max-width: none; margin: 18px 0; }
 .tally-tile small { display: block; margin-top: 4px; color: #8894a8; font-size: .74rem; }
+
+.frame-controls button:disabled { opacity: .3; cursor: not-allowed; }

@@ -451,7 +451,7 @@ function renderWorkspace(slug, requestedTest = 1) {
           </div>
           <div class="field-footer">
             <span>${FIELD_PX}×${FIELD_PX} px · registered frames</span>
-            <span id="fieldHint">Change frame: keys 1–4, or , and .</span>
+            <span id="fieldHint">${slug === "sid" ? "The frame changes by itself while you confirm" : "Change frame: keys 1–4, or , and ."}</span>
           </div>
         </section>
 
@@ -461,7 +461,7 @@ function renderWorkspace(slug, requestedTest = 1) {
           <div class="control-divider"></div>
           <ol class="instruction-list">
             <li><b>1</b><span>The clock starts on your first action. You have about two minutes.</span></li>
-            <li><b>2</b><span>Switch frames with keys 1–4 (or , and .) and mark every moving object you find.</span></li>
+            <li><b>2</b><span>${slug === "sid" ? "Move over the sky and listen. Click when you hear something real: the app follows it through the frames, and you click to confirm each one." : "Switch frames with keys 1–4 (or , and .) and mark every moving object you find."}</span></li>
             <li><b>3</b><span>Click a mark, on its own frame, to remove it. Press Finish test when you are done.</span></li>
           </ol>
           <div class="control-divider"></div>
@@ -533,13 +533,22 @@ function bindWorkspace(slug, testIndex) {
   };
   const stepFrame = (n) => { frame = n; showFrame(); };
 
+  // Method B is judged on sound alone, and it follows the object through the
+  // frames itself, so people cannot switch frames while hunting. That also stops
+  // a click on frame 3 being read as a frame-1 position. After the test ends it
+  // unlocks in researcher mode so the answer rings can be followed.
+  const lockFrames = slug === "sid";
+  const frameBtns = [document.querySelector("#previousFrame"), document.querySelector("#nextFrame")];
+  const framesLocked = () => lockFrames && !state.locked;
+  if (lockFrames) frameBtns.forEach((b) => { b.disabled = true; b.title = "Method B moves through the frames for you"; });
+
   document.querySelector("#previousFrame").addEventListener("click", () => {
-    if (state.confirming) return;      // the confirm step chooses the frame
+    if (state.confirming || framesLocked()) return;      // the confirm step chooses the frame
     frame = frame === 1 ? N_FRAMES : frame - 1;
     showFrame();
   });
   document.querySelector("#nextFrame").addEventListener("click", () => {
-    if (state.confirming) return;
+    if (state.confirming || framesLocked()) return;
     frame = frame === N_FRAMES ? 1 : frame + 1;
     showFrame();
   });
@@ -658,7 +667,7 @@ function bindWorkspace(slug, testIndex) {
   // Arrows already move the cursor in the listening methods, so those use 1-4
   // and , . instead; the visual method has no cursor, so arrows work there too.
   const onKey = (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey || state.confirming) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || state.confirming || framesLocked()) return;
     if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
     const prev = frame === 1 ? N_FRAMES : frame - 1;
     const next = frame === N_FRAMES ? 1 : frame + 1;
@@ -741,6 +750,7 @@ function bindWorkspace(slug, testIndex) {
     });
 
     if (isResearcher()) {
+      frameBtns.forEach((b) => { b.disabled = false; });
       truthPaths = asteroids;
       redrawMarkers(overlayForFrame());
       showResults(rec, asteroids, present, found, falsePositives, duplicates);
