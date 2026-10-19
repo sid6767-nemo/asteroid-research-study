@@ -70,9 +70,21 @@ const GROUPS = [
 const lsGet = (k) => { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
 const getGroup = () => lsGet("adl.group");
-const getNum = () => lsGet("adl.pnum");
 const getFlag = (k) => (lsGet(k) === "1" ? "yes" : "no");
-const getParticipant = () => (getGroup() && getNum() ? `${getGroup()}${getNum()}` : "");
+// The number is assigned by the server when the person saves their info
+// (participant1, participant2...). Nobody types or even sees it, so two people
+// cannot pick the same one by mistake.
+const getParticipant = () => lsGet("adl.pid");
+const groupLabelOf = (g) => (GROUPS.find((x) => x.slug === g) || {}).label || "";
+
+// Hand the laptop to the next person: forget who this was, keep their results
+// (and any results still waiting to be sent), and start a clean screen.
+const IDENTITY_KEYS = ["adl.pid", "adl.group", "adl.pnum", "adl.vis", "adl.hear", "adl.audio"];
+function nextPerson() {
+  IDENTITY_KEYS.forEach((k) => { try { localStorage.removeItem(k); } catch (e) {} });
+  location.hash = "#/";
+  location.reload();
+}
 const loadResults = () => { try { return JSON.parse(localStorage.getItem(STORE_KEY) || "[]"); } catch (e) { return []; } };
 function saveResult(row) {
   const all = loadResults();
@@ -206,6 +218,7 @@ function methodCard(slug) {
   const method = METHODS[slug];
   return `
     <a class="method-card" data-accent="${method.accent}" href="#/method/${slug}/test/1">
+      ${slug === "sid" ? '<em class="gild-tag gild-tag--card">Auto-tracking</em>' : ""}
       <span class="card-top">
         <span class="card-number">${method.number}</span>
         <span class="card-type">${method.type}</span>
@@ -222,6 +235,55 @@ function methodCard(slug) {
 function renderHome(notice) {
   document.title = "Asteroid Detection Lab";
   const researcher = isResearcher();
+  const pid = getParticipant();
+  const done = pid ? HUMAN_METHODS.filter((sl) => doneTests(sl).size === N_TESTS) : [];
+
+  const savedCard = `
+      <div class="pid-box pid-box--saved">
+        <div class="pid-row">
+          <span class="pid-label">Taking part as</span>
+          <b class="pid-group">${esc(groupLabelOf(getGroup()) || "—")}</b>
+          ${researcher ? `<span class="results-meta">(${esc(pid)})</span>` : ""}
+        </div>
+        <div class="pid-row">
+          <span class="pid-label">Methods done</span>
+          <div class="detail-chips">${HUMAN_METHODS.map((sl) =>
+            `<span class="chip ${done.includes(sl) ? "is-found" : "is-missed"}">${METHODS[sl].title} ${done.includes(sl) ? "✓" : "–"}</span>`).join("")}</div>
+        </div>
+        <div class="pid-row">
+          ${done.length === HUMAN_METHODS.length
+            ? '<span class="results-meta">All three done, thank you.</span><a class="primary-button" href="#/database">View the database</a>'
+            : '<span class="results-meta">Choose a method below.</span>'}
+          <button type="button" class="secondary-button next-person">Next person →</button>
+          ${researcher ? '<a href="#/results">Saved results →</a>' : ""}
+        </div>
+      </div>`;
+
+  const form = `
+      <form class="pid-box" id="infoForm">
+        <div class="pid-row">
+          <span class="pid-label">I am a</span>
+          <div class="seg" role="radiogroup" aria-label="Who is taking the test">
+            ${GROUPS.map((g) => `<button type="button" role="radio" class="seg-btn${getGroup() === g.slug ? " is-on" : ""}" aria-checked="${getGroup() === g.slug}" data-group="${g.slug}">${g.label}</button>`).join("")}
+          </div>
+        </div>
+        <div class="pid-row">
+          <label class="pid-label" for="audioDev">Listening with</label>
+          <select id="audioDev">
+            ${["", "Headphones", "Speakers", "Not sure"].map((o) => `<option value="${o}"${getAudio() === o ? " selected" : ""}>${o || "choose…"}</option>`).join("")}
+          </select>
+          <span class="chk-group">
+            <label class="chk"><input type="checkbox" id="vis"${lsGet("adl.vis") === "1" ? " checked" : ""}>Blind or low vision</label>
+            <label class="chk"><input type="checkbox" id="hear"${lsGet("adl.hear") === "1" ? " checked" : ""}>Hearing difficulty</label>
+          </span>
+        </div>
+        <div class="pid-row">
+          <button type="submit" class="audio-start pid-save" id="saveInfo">Save info</button>
+          <span class="results-meta" id="saveMsg"></span>
+          ${researcher ? '<a href="#/results">Saved results →</a>' : ""}
+        </div>
+      </form>`;
+
   app.innerHTML = `
     <section class="home-view">
       <div class="hero">
@@ -234,34 +296,10 @@ function renderHome(notice) {
 
       <p class="ask-line">Please try <b>all three methods</b> (A, B and C), in any order. The comparison is only accurate when the same people try each one. Short on time? Even one method helps.</p>
 
-      ${researcher ? '<p class="researcher-badge">Researcher mode is on: answers show after every test and Method D is listed. <a href="#/researcher-off">Turn off</a></p>' : ""}
+      ${researcher ? '<p class="researcher-badge">Researcher mode is on: answers show after every test and Method D is listed. Runs here are never sent. <a href="#/researcher-off">Turn off</a></p>' : ""}
       ${notice ? `<p class="notice-line">${esc(notice)}</p>` : ""}
 
-      <div class="pid-box">
-        <div class="pid-row">
-          <span class="pid-label">I am a</span>
-          <div class="seg" role="radiogroup" aria-label="Who is taking the test">
-            ${GROUPS.map((g) => `<button type="button" role="radio" class="seg-btn${getGroup() === g.slug ? " is-on" : ""}" aria-checked="${getGroup() === g.slug}" data-group="${g.slug}">${g.label}</button>`).join("")}
-          </div>
-        </div>
-        <div class="pid-row">
-          <label class="pid-label" for="pnum">Number</label>
-          <input id="pnum" type="number" min="1" max="999" inputmode="numeric" placeholder="1" value="${esc(getNum())}">
-          <span class="pid-preview">Your ID: <b id="pidPreview"></b></span>
-        </div>
-        <div class="pid-row">
-          <label class="pid-label" for="audioDev">Listening with</label>
-          <select id="audioDev">
-            ${["", "Headphones", "Speakers", "Not sure"].map((o) => `<option value="${o}"${getAudio() === o ? " selected" : ""}>${o || "choose…"}</option>`).join("")}
-          </select>
-          <label class="chk"><input type="checkbox" id="vis"${lsGet("adl.vis") === "1" ? " checked" : ""}> Blind or low vision</label>
-          <label class="chk"><input type="checkbox" id="hear"${lsGet("adl.hear") === "1" ? " checked" : ""}> Hearing difficulty</label>
-        </div>
-        <div class="pid-row">
-          ${notice ? '<button id="pidGo" type="button" class="audio-start">Start</button>' : ""}
-          ${researcher ? '<a href="#/results">Saved results →</a>' : ""}
-        </div>
-      </div>
+      ${pid ? savedCard : form}
 
       <p class="section-label">Methods</p>
       <div class="method-grid">
@@ -277,36 +315,57 @@ function renderHome(notice) {
 
       <aside class="study-note">
         <span class="study-note-icon" aria-hidden="true">i</span>
-        <span><strong>About this study.</strong> The pictures are synthetic, with hidden asteroids. There is no right way to search; work however feels natural. When you finish a test, your ID, group and answers are sent to the researcher. No name or other personal details are collected. Scores are shown to everyone by ID only in the read-only results page below, and you can download your own copy at the end.</span>
+        <span><strong>About this study.</strong> The pictures are synthetic, with hidden asteroids. There is no right way to search; work however feels natural. When you finish a test, your group and answers are sent to the researcher under an assigned number. No name or other personal details are collected. Scores are shown to everyone by that number only in the read-only results page below, and you can download your own copy at the end.</span>
       </aside>
       <p class="db-link"><a href="#/database">View database →</a></p>
     </section>`;
-  const preview = () => { document.querySelector("#pidPreview").textContent = getParticipant() || "—"; };
-  preview();
+
+  flushSync();
+  if (pid) return;
+
   document.querySelectorAll(".seg-btn").forEach((btn) => btn.addEventListener("click", () => {
     lsSet("adl.group", btn.dataset.group);
-    document.querySelectorAll(".seg-btn").forEach((b) => {
-      const on = b === btn;
-      b.classList.toggle("is-on", on);
-      b.setAttribute("aria-checked", on);
+    document.querySelectorAll(".seg-btn").forEach((x) => {
+      const on = x === btn;
+      x.classList.toggle("is-on", on);
+      x.setAttribute("aria-checked", on);
     });
-    preview();
+    document.querySelector("#saveMsg").textContent = "";
   }));
-  document.querySelector("#pnum").addEventListener("input", (e) => {
-    const n = String(Math.max(0, Math.min(999, parseInt(e.target.value, 10) || 0)));
-    lsSet("adl.pnum", n === "0" ? "" : n);
-    preview();
-  });
-  flushSync();
   document.querySelector("#audioDev").addEventListener("change", (e) => setAudio(e.target.value));
   document.querySelector("#vis").addEventListener("change", (e) => lsSet("adl.vis", e.target.checked ? "1" : "0"));
   document.querySelector("#hear").addEventListener("change", (e) => lsSet("adl.hear", e.target.checked ? "1" : "0"));
-  const go = document.querySelector("#pidGo");
-  if (go) go.addEventListener("click", () => {
-    if (!getParticipant()) return;
-    const target = state.afterId || "#/";
-    state.afterId = null;
-    if (location.hash === target) route(); else location.hash = target;
+
+  // Save info: Enter or the button. Gets a reserved number from the server.
+  document.querySelector("#infoForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const msg = document.querySelector("#saveMsg"), btn = document.querySelector("#saveInfo");
+    const g = getGroup();
+    if (!g) { msg.textContent = "Choose who you are first."; return; }
+    btn.disabled = true;
+    btn.textContent = "Saving…";
+    msg.textContent = "";
+    try {
+      let id;
+      if (isResearcher()) {
+        id = `${g}0`;                  // researcher test runs: never sent, never use up a real number
+      } else {
+        const res = await fetch("/api/claim-id", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ group: g }),
+        });
+        if (!res.ok) throw new Error(String(res.status));
+        id = (await res.json()).id;
+      }
+      lsSet("adl.pid", id);
+      const target = state.afterId;
+      state.afterId = null;
+      if (target && target !== location.hash) location.hash = target; else route();
+    } catch (err) {
+      btn.disabled = false;
+      btn.textContent = "Save info";
+      msg.textContent = "Could not get a participant number. Check the internet connection and try again.";
+    }
   });
 }
 
@@ -409,7 +468,7 @@ function renderWorkspace(slug, requestedTest = 1) {
       </div>
 
       <div class="trial-strip">
-        <span><b>Participant</b> ${esc(getParticipant()) || "not set"}</span>
+        <span><b>Taking part as</b> ${esc(groupLabelOf(getGroup()) || "—")}${isResearcher() ? ` (${esc(getParticipant() || "no ID")})` : ""}</span>
         <span><b>Method</b> ${method.title}</span>
         <span><b>Test</b> ${String(testIndex).padStart(2, "0")} / ${String(N_TESTS).padStart(2, "0")}</span>
         <span class="trial-ready"><i aria-hidden="true"></i> <span id="markCount">0 marked</span></span>
@@ -1266,7 +1325,9 @@ function methodsNudge() {
     ${todo.length
       ? `<p>For the most accurate comparison, please try all three methods.</p>
          <a class="primary-button" href="#/method/${todo[0]}/test/${next}">Try ${METHODS[todo[0]].title} →</a>`
-      : "<p>Thank you. You have done all three methods.</p>"}
+      : `<p>Thank you. You have done all three methods.</p>
+         <a class="primary-button" href="#/database">View the database</a>
+         <button type="button" class="secondary-button next-person">Next person →</button>`}
   </div>`;
 }
 
@@ -1360,6 +1421,7 @@ async function renderDatabase() {
         <tbody>${rows || '<tr><td colspan="8">Nothing here yet.</td></tr>'}</tbody>
       </table>
     </div>
+    ${getParticipant() ? '<p class="next-row"><button type="button" class="secondary-button next-person">Next person →</button></p>' : ""}
   </section>`;
 }
 
@@ -1453,7 +1515,7 @@ function route() {
   if ((match || sum) && !getParticipant() && !isResearcher()) {
     // every saved row needs an owner, so no ID means no tests
     state.afterId = hash;
-    renderHome("Please choose who you are and a number to begin.");
+    renderHome("Please save your info first, then choose a method.");
   } else if (hash === "#/database") renderDatabase();
   else if (hash === "#/results") renderResults();
   else if (sum) renderSummary(sum[1]);
@@ -1464,6 +1526,10 @@ function route() {
 }
 
 window.addEventListener("hashchange", route);
+document.addEventListener("click", (e) => {
+  if (!e.target.closest(".next-person")) return;
+  if (confirm("Finish for this person? Their results are already saved. The next person starts fresh.")) nextPerson();
+});
 window.addEventListener("resize", () => {
   const canvas = document.querySelector("#starField");
   if (canvas) drawStarField(canvas.dataset.method, Number(canvas.dataset.test), Number(canvas.dataset.frame));

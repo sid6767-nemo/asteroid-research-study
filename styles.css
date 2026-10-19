@@ -1212,3 +1212,20 @@ a { color: inherit; }
 }
 @keyframes gild { from { background-position: 0% 0; } to { background-position: -230% 0; } }
 @media (prefers-reduced-motion: reduce) { .gild-tag { animation: none; } }
+
+/* save-info form, the saved card, and tighter ticks */
+.chk-group { display: inline-flex; gap: 18px; margin-left: 6px; }
+.chk { gap: 6px; }
+.chk input { margin: 0; }
+.pid-box--saved { border-color: rgba(111, 227, 160, .35); }
+.pid-group { color: #e7edf8; font-size: .9rem; }
+.pid-save { width: auto; padding: 9px 22px; }
+.next-row { margin-top: 18px; text-align: center; }
+/* the tag inside a home card (cards clip overflow, so it sits inside the top edge) */
+.gild-tag--card { top: 20px; right: auto; left: 50%; transform: translateX(-50%); }
+
+/* The generic ".pid-box input" rule made each checkbox 170px wide, so the tick sat
+   centred in an empty slot, far from its label. Reset it for the ticks, and give
+   the tick labels normal text instead of the uppercase field-label style. */
+.pid-box .chk input { width: auto; padding: 0; border: 0; background: none; }
+.pid-box .chk { color: #b7c2d6; font: 500 .8rem "Manrope", sans-serif; letter-spacing: normal; text-transform: none; }

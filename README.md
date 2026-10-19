@@ -21,7 +21,7 @@ Fields are pre-generated PNGs (`tools/generate_fields.py`, see `data/README.md`)
 - Clear a participant's files, for example your own test runs: `/api/export?key=<key>&delete=participant1`.
 - Runs made in researcher mode are never sent.
 
-IDs are a group plus a number: `participant`, `amateur`, `student` or `astronomer`, e.g. `astronomer3`. Vision and hearing are separate optional ticks.
+IDs are a group plus a number (`participant`, `amateur`, `student` or `astronomer`, e.g. `astronomer3`), and the number is **assigned, never typed**. The person picks a group, says what they listen with and ticks vision/hearing if relevant, then presses **Save info**; `/api/claim-id` reserves the next free number for that group by creating `ids/<id>.json` with overwriting forbidden, so two people saving at the same moment always get different numbers. The number is never shown to the participant. On a shared laptop, **Next person** (on the home page, the end screen and the results page) forgets the current person and starts a clean screen; their results stay saved. Researcher-mode runs use `<group>0` and never use up a real number.
 
 **Researcher mode.** Open `#/researcher` (and `#/researcher-off`) to see answers after every test, retake tests, change the time limit, see Method D and reach `#/results` (every row stored on the device, with CSV export). Saved rows hold counts, refused presses, time used, a per-asteroid found/missed string, the audio device, and every mark with its position, frame, score and verdict. Data lives in the browser's localStorage and nothing leaves the device, so export after every session.
 
