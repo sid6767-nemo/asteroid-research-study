@@ -119,6 +119,7 @@ function teardown() {
   if (state.audio) { state.audio.stop(); state.audio = null; }
   state.engine = null;
   state.onFrame = null;
+  state.confirming = false;
 }
 
 function methodCard(slug) {
@@ -244,6 +245,7 @@ function renderWorkspace(slug, requestedTest = 1) {
   state.limit = DEFAULT_SECONDS;
   state.refused = 0;
   state.timerStarted = false;
+  state.confirming = false;
 
   document.title = `${method.title} · Asteroid Detection Lab`;
   app.innerHTML = `
@@ -383,26 +385,34 @@ function bindWorkspace(slug, testIndex) {
     counter.textContent = `Frame ${pad(frame)} / ${pad(N_FRAMES)}`;
     const bf = document.querySelector("#blinkFrame");
     if (bf) bf.textContent = `${frame} / ${N_FRAMES}`;
-    // once answers are revealed, the rings follow the frame being viewed
-    if (truthPaths) redrawMarkers(overlayForFrame());
+    // marks are per frame, so what is drawn changes with the frame; once
+    // answers are revealed the rings follow the frame being viewed too
+    redrawMarkers(truthPaths ? overlayForFrame() : undefined);
     // listening methods re-score for the new frame (conventional follows it)
     if (state.onFrame) state.onFrame();
   };
   const stepFrame = (n) => { frame = n; showFrame(); };
 
   document.querySelector("#previousFrame").addEventListener("click", () => {
+    if (state.confirming) return;      // the confirm step chooses the frame
     frame = frame === 1 ? N_FRAMES : frame - 1;
     showFrame();
   });
   document.querySelector("#nextFrame").addEventListener("click", () => {
+    if (state.confirming) return;
     frame = frame === N_FRAMES ? 1 : frame + 1;
     showFrame();
   });
 
   // ---- marking -----------------------------------------------------------
   function redrawMarkers(truthOverlay) {
-    layer.innerHTML = "";
+    // remove only the markers, so the listening cursor (same layer) survives
+    layer.querySelectorAll(".marker").forEach((n) => n.remove());
     state.markers.forEach((mk, i) => {
+      // A mark belongs to the frame it was made on. Showing it on the others
+      // covered the asteroid's next position, so a click there deleted the old
+      // mark instead of adding a new one. Once answers are revealed, all show.
+      if (!state.locked && mk.frame !== frame) return;
       const el = document.createElement("button");
       el.type = "button";
       el.className = "marker" + (mk.verdict ? ` marker--${mk.verdict}` : "");
@@ -600,7 +610,7 @@ function bindWorkspace(slug, testIndex) {
   redrawMarkers();
   setDisplay();
 
-  if (AUDIO_METHODS[slug]) setupAudio(slug, testIndex, stage, redrawMarkers, () => frame);
+  if (AUDIO_METHODS[slug]) setupAudio(slug, testIndex, stage, redrawMarkers, () => frame, stepFrame);
   if (slug === "blink") setupBlink(() => frame, stepFrame);
 }
 
@@ -652,8 +662,9 @@ function setupBlink(getFrame, stepFrame) {
  * Sonification methods. The engine, the audio mapping and the FLOOR_MIN gate
  * are ported from asteroid-hunter/web/static/hunt.js; see sonify.js.
  */
-function setupAudio(slug, testIndex, stage, redrawMarkers, getFrame) {
+function setupAudio(slug, testIndex, stage, redrawMarkers, getFrame, stepFrame) {
   const channel = AUDIO_METHODS[slug];
+  const confirms = channel === "roam";      // only shift-and-stack confirms
   const box = document.querySelector("#audioBox");
   const startBtn = document.querySelector("#audioStart");
   const scoreEl = document.querySelector("#audioScore");
@@ -661,9 +672,10 @@ function setupAudio(slug, testIndex, stage, redrawMarkers, getFrame) {
   const hintEl = document.querySelector("#audioHint");
   box.hidden = false;
 
-  hintEl.textContent = channel === "roam"
-    ? `Move with the mouse or arrow keys. Press space to mark what you hear. A press scoring below ${Sonify.FLOOR_MIN} is refused.`
+  const HUNT_HINT = confirms
+    ? `Move with the mouse or arrow keys and press space (or click) on something you hear. A press scoring below ${Sonify.FLOOR_MIN} is refused. A kept mark is then confirmed frame by frame.`
     : "Move with the mouse or arrow keys. Press space to mark what you hear. This baseline applies no detection gate.";
+  hintEl.textContent = HUNT_HINT;
 
   const pad = (n) => String(n).padStart(2, "0");
   const urls = Array.from({ length: N_FRAMES }, (_, i) =>
@@ -691,10 +703,23 @@ function setupAudio(slug, testIndex, stage, redrawMarkers, getFrame) {
   let needEval = true, lastEval = 0;
   state.onFrame = () => { needEval = true; };
 
+  /* Confirming, as in Asteroid Hunter: after a kept mark the participant walks
+   * the other frames. The cursor starts where the object should be if it moves
+   * at the velocity the score found, and space confirms each frame. The sound
+   * is that frame alone. The candidate only counts once every frame is done. */
+  let pending = null, confirmFrame = 0;     // confirmFrame is 0-based
+  const predicted = (k) => [pending.x + pending.vx * k, pending.y + pending.vy * k];
+
   // one place that decides what the participant hears at the cursor
-  const scoreAt = (c) => channel === "roam"
-    ? state.engine.roam(c.x, c.y)
-    : state.engine.plain(c.x, c.y, getFrame() - 1);
+  const scoreAt = (c) => {
+    if (state.confirming) {
+      return { score: state.engine.frameSignal(c.x, c.y, confirmFrame), conc: 0, speed: 0, angle: 0 };
+    }
+    return channel === "roam"
+      ? state.engine.roam(c.x, c.y)
+      : state.engine.plain(c.x, c.y, getFrame() - 1);
+  };
+
   function loop() {
     state.raf = requestAnimationFrame(loop);
     const now = performance.now();
@@ -703,7 +728,10 @@ function setupAudio(slug, testIndex, stage, redrawMarkers, getFrame) {
       const c = state.cursor;
       state.evalOut = scoreAt(c);
       scoreEl.textContent = state.evalOut.score.toFixed(2);
-      if (channel === "roam") {
+      if (state.confirming) {
+        gateEl.textContent = `confirming ${confirmFrame + 1}/${N_FRAMES}`;
+        gateEl.className = "";
+      } else if (channel === "roam") {
         const ok = state.evalOut.score >= Sonify.FLOOR_MIN;
         gateEl.textContent = ok ? "open" : "below floor";
         gateEl.className = ok ? "gate-open" : "gate-shut";
@@ -740,17 +768,16 @@ function setupAudio(slug, testIndex, stage, redrawMarkers, getFrame) {
            (e.clientY - r.top) / r.height * FIELD_PX);
   });
 
-  // A click marks exactly what space would: score the spot under the pointer
-  // right now (not the throttled value from up to 90 ms ago), then gate it.
+  // A click does exactly what space would, scored at the pointer right now
+  // (not the throttled value from up to 90 ms ago).
   stage.addEventListener("click", (e) => {
     if (state.locked || !state.engine) return;
     const r = stage.getBoundingClientRect();
     moveTo((e.clientX - r.left) / r.width * FIELD_PX,
            (e.clientY - r.top) / r.height * FIELD_PX);
-    const c = state.cursor;
-    state.evalOut = scoreAt(c);
+    state.evalOut = scoreAt(state.cursor);
     scoreEl.textContent = state.evalOut.score.toFixed(2);
-    tryMark();
+    act();
   });
 
   stage.tabIndex = 0;
@@ -764,11 +791,17 @@ function setupAudio(slug, testIndex, stage, redrawMarkers, getFrame) {
       case "ArrowRight": moveTo(c.x + step, c.y); break;
       case "ArrowUp":    moveTo(c.x, c.y - step); break;
       case "ArrowDown":  moveTo(c.x, c.y + step); break;
-      case " ": tryMark(); break;
+      case " ": act(); break;
+      case "Escape": if (state.confirming) cancelCandidate(); else handled = false; break;
       default: handled = false;
     }
     if (handled) e.preventDefault();
   });
+
+  function act() {
+    if (state.confirming) confirmHere();
+    else tryMark();
+  }
 
   /* The gate. In the interactive shift-and-stack method a press below
    * FLOOR_MIN is refused outright: the participant heard something, but the
@@ -785,13 +818,62 @@ function setupAudio(slug, testIndex, stage, redrawMarkers, getFrame) {
       return;
     }
     hintEl.className = "audio-hint";
+    if (confirms) { startConfirm(); return; }
     hintEl.textContent = `Marked at score ${sc.toFixed(2)}.`;
     state.markers.push({
       nx: state.cursor.x / FIELD_PX, ny: state.cursor.y / FIELD_PX,
       frame: getFrame(), score: sc,
     });
     redrawMarkers();
-    drawCursor();
+  }
+
+  function startConfirm() {
+    const c = state.cursor, ev = state.evalOut, ang = ev.angle * Math.PI / 180;
+    pending = { x: c.x, y: c.y, vx: ev.speed * Math.cos(ang), vy: ev.speed * Math.sin(ang),
+                score: ev.score, track: [[c.x, c.y]] };
+    state.confirming = true;
+    confirmFrame = 1;
+    stepFrame(2);
+    const [px, py] = predicted(1);
+    moveTo(px, py);
+    confirmHint();
+  }
+
+  function confirmHint() {
+    hintEl.textContent =
+      `Confirming, frame ${confirmFrame + 1} of ${N_FRAMES}. The cursor is where it should be; nudge it onto the object and press space. Esc cancels.`;
+  }
+
+  function confirmHere() {
+    pending.track.push([state.cursor.x, state.cursor.y]);
+    confirmFrame += 1;
+    if (confirmFrame >= N_FRAMES) { saveCandidate(); return; }
+    stepFrame(confirmFrame + 1);
+    const [px, py] = predicted(confirmFrame);
+    moveTo(px, py);
+    confirmHint();
+  }
+
+  function saveCandidate() {
+    const t = pending.track;
+    state.markers.push({
+      nx: t[0][0] / FIELD_PX, ny: t[0][1] / FIELD_PX,
+      frame: 1, score: pending.score, track: t,
+    });
+    pending = null;
+    state.confirming = false;
+    stepFrame(1);
+    moveTo(t[0][0], t[0][1]);
+    hintEl.textContent = `Candidate confirmed and saved (${state.markers.length} so far). Keep hunting, or view results.`;
+  }
+
+  function cancelCandidate() {
+    const start = pending.track[0];
+    pending = null;
+    state.confirming = false;
+    stepFrame(1);
+    moveTo(start[0], start[1]);
+    hintEl.textContent = "Cancelled. Nothing was recorded for that candidate.";
   }
 
   drawCursor();

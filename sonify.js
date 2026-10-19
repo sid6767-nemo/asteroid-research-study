@@ -260,6 +260,26 @@
     return { score: best.score, conc: best.conc, speed: bestSp, angle: bestAn };
   };
 
+  /* Signal at (x, y) in ONE frame alone, with local background and noise: the
+   * honest per-frame check Asteroid Hunter plays while you confirm a candidate
+   * (hunt.js frameSignalAt). No stacking, no velocity. */
+  Engine.prototype.frameSignal = function (x, y, k) {
+    const p = new Float32Array(N_PATCH);
+    let coreBad = false;
+    for (let j = 0; j < N_PATCH; j++) {
+      p[j] = this.bilinear(this.DIFF[k], x + patchOff[j][0], y + patchOff[j][1]);
+      if (patchIsCore[j] && isNaN(p[j])) coreBad = true;
+    }
+    if (coreBad) return 0;
+    const ann = annOff.map((o) => this.bilinear(this.DIFF[k], x + o[0], y + o[1]));
+    const b = median(ann);
+    const mad = median(ann.map((v) => Math.abs(v - b)));
+    const noise = Math.max(1.4826 * mad, 0.6 * this.SIG[k]);
+    let sum = 0;
+    for (let j = 0; j < N_PATCH; j++) if (patchIsCore[j]) sum += p[j] - b;
+    return Math.max(0, sum / (noise * N_CORE));
+  };
+
   /* Conventional sonification: brightness straight to pitch and loudness, of
    * ONE frame at a time (the one on screen), so stepping frames changes the
    * sound the way stepping through exposures would. No stacking, no velocity search, and deliberately NO detection gate —
