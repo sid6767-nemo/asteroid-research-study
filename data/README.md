@@ -134,6 +134,47 @@ of this dataset. Score is not magnitude; converting needs the exposure.
 There is no brightness cut that separates an asteroid from a star in one frame;
 only motion does.
 
+## Audit: where could a false spot beat a real one?
+
+`tools/audit_browser.js` (run in the browser on the study page) finds the
+loudest non-asteroid spots in every field under both engines and names the
+cause from `artifact_detail` in `ground_truth.json`.
+
+**Two scores, two rulers.** The conventional engine reports single-frame
+brightness in noise units. Sid's engine reports the shift-and-stack score. They
+are not on the same scale, so 0.35 means something only for Sid's.
+
+*Sid's score.* An exhaustive scan (every 8 px) of all 12 control fields and the
+five asteroid fields, about 54,000 positions away from any real asteroid:
+**none reached the 0.35 floor.** The highest were 0.349 (Sid test 7) and about
+0.35 (Sid test 8, found by the targeted search), so the margin is essentially
+zero. Anything lower than 0.35 would have produced false alarms. A floor of
+0.40 would remove that risk but also refuse two of the four borderline 5 sigma
+asteroids (0.37, 0.38).
+
+*Conventional score.* No gate exists, and none was found in the literature.
+Noise alone peaks at 0.9-1.25 in every field, so faint asteroids sit inside the
+noise:
+
+| what | loudest score |
+|------|---------------|
+| noise only | 0.9-1.25 |
+| bright-star leftovers | up to 2.45 |
+| satellite trail | up to 1.9 |
+| cosmic ray in frame 1 / cosmic-ray sequence | up to 4.9 |
+| weakest real asteroid, tests 1-7 | 1.5-5.2 |
+| weakest real asteroid, test 8 | 0.17-0.68 |
+
+So in test 8 the loudest noise outranks the weakest real asteroids, and in some
+fields a cosmic ray outranks a real one (conventional test 7: 4.4 vs 2.1).
+That is the baseline's defining weakness being measured, not a data error:
+weakening the artifacts would hide exactly what the controls exist to expose.
+
+*Caveat.* The conventional engine here sonifies the frame minus the average of
+all frames, so stars are already silent. A rawer "directly from the image"
+baseline would be louder at every star. Decide which is intended before
+reporting results.
+
 ## Artifacts
 
 `hot_pixels`, `cosmic_ray`, `satellite`, `ghost`, `bad_column`, `comet`,

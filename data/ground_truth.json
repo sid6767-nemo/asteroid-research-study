@@ -228,6 +228,17 @@
       "artifacts": [
         "galaxy"
       ],
+      "artifact_detail": {
+        "galaxy": {
+          "galaxy_xy": [
+            278.56,
+            140.03
+          ],
+          "galaxy_sx": 6.58,
+          "galaxy_sy": 3.87,
+          "galaxy_angle": 4.09
+        }
+      },
       "seed": 3019920138,
       "fwhm_px": [
         3.049,
@@ -361,6 +372,20 @@
         "bad_column",
         "galaxy"
       ],
+      "artifact_detail": {
+        "bad_column": {
+          "bad_column_x": 343
+        },
+        "galaxy": {
+          "galaxy_xy": [
+            435.35,
+            290.92
+          ],
+          "galaxy_sx": 5.3,
+          "galaxy_sy": 2.69,
+          "galaxy_angle": 5.26
+        }
+      },
       "seed": 1692670459,
       "fwhm_px": [
         3.28,
@@ -382,6 +407,29 @@
         "ghost",
         "galaxy"
       ],
+      "artifact_detail": {
+        "satellite": {
+          "satellite_frame": 3,
+          "satellite_y0": 68.1,
+          "satellite_y1": 410.06
+        },
+        "ghost": {
+          "ghost_xy": [
+            303.81,
+            347.98
+          ],
+          "ghost_r": 11.83
+        },
+        "galaxy": {
+          "galaxy_xy": [
+            279.31,
+            125.06
+          ],
+          "galaxy_sx": 7.58,
+          "galaxy_sy": 3.88,
+          "galaxy_angle": 1.09
+        }
+      },
       "seed": 3433553718,
       "fwhm_px": [
         3.055,
@@ -598,6 +646,13 @@
       "artifacts": [
         "satellite"
       ],
+      "artifact_detail": {
+        "satellite": {
+          "satellite_frame": 2,
+          "satellite_y0": 459.5,
+          "satellite_y1": 454.62
+        }
+      },
       "seed": 2211291825,
       "fwhm_px": [
         3.23,
@@ -618,6 +673,26 @@
         "galaxy",
         "cosmic_ray"
       ],
+      "artifact_detail": {
+        "galaxy": {
+          "galaxy_xy": [
+            292.69,
+            224.35
+          ],
+          "galaxy_sx": 7.37,
+          "galaxy_sy": 4.54,
+          "galaxy_angle": 4.47
+        },
+        "cosmic_ray": {
+          "cosmic_ray_frame": 3,
+          "cosmic_ray_xy": [
+            117.3,
+            271.66
+          ],
+          "cosmic_ray_angle": 1.54,
+          "cosmic_ray_len": 6.15
+        }
+      },
       "seed": 1178144242,
       "fwhm_px": [
         3.332,
@@ -638,6 +713,20 @@
         "bad_column",
         "galaxy"
       ],
+      "artifact_detail": {
+        "bad_column": {
+          "bad_column_x": 52
+        },
+        "galaxy": {
+          "galaxy_xy": [
+            123.45,
+            436.57
+          ],
+          "galaxy_sx": 7.57,
+          "galaxy_sy": 3.25,
+          "galaxy_angle": 3.38
+        }
+      },
       "seed": 1957241993,
       "fwhm_px": [
         3.01,
@@ -742,6 +831,34 @@
       "artifacts": [
         "cr_sequence"
       ],
+      "artifact_detail": {
+        "cr_sequence": {
+          "cr_sequence_xy": [
+            [
+              156.45,
+              387.82
+            ],
+            [
+              345.32,
+              109.9
+            ],
+            [
+              255.53,
+              257.34
+            ],
+            [
+              283.76,
+              51.74
+            ]
+          ],
+          "cr_sequence_ang": [
+            6.26,
+            1.04,
+            5.5,
+            3.78
+          ]
+        }
+      },
       "seed": 1481028416,
       "fwhm_px": [
         3.407,
@@ -902,6 +1019,13 @@
       "artifacts": [
         "satellite"
       ],
+      "artifact_detail": {
+        "satellite": {
+          "satellite_frame": 0,
+          "satellite_y0": 249.44,
+          "satellite_y1": 116.92
+        }
+      },
       "seed": 3391856732,
       "fwhm_px": [
         3.241,
@@ -1090,6 +1214,17 @@
       "artifacts": [
         "galaxy"
       ],
+      "artifact_detail": {
+        "galaxy": {
+          "galaxy_xy": [
+            322.6,
+            196.0
+          ],
+          "galaxy_sx": 8.47,
+          "galaxy_sy": 3.95,
+          "galaxy_angle": 3.72
+        }
+      },
       "seed": 1335956134,
       "fwhm_px": [
         3.038,
@@ -1222,6 +1357,34 @@
       "artifacts": [
         "cr_sequence"
       ],
+      "artifact_detail": {
+        "cr_sequence": {
+          "cr_sequence_xy": [
+            [
+              444.52,
+              174.86
+            ],
+            [
+              373.44,
+              199.59
+            ],
+            [
+              420.91,
+              323.01
+            ],
+            [
+              293.45,
+              340.92
+            ]
+          ],
+          "cr_sequence_ang": [
+            5.7,
+            6.14,
+            1.09,
+            5.78
+          ]
+        }
+      },
       "seed": 2172108822,
       "fwhm_px": [
         3.183,
@@ -1242,6 +1405,31 @@
         "hot_pixels",
         "comet"
       ],
+      "artifact_detail": {
+        "hot_pixels": {
+          "hot_pixels": [
+            [
+              214,
+              170
+            ],
+            [
+              265,
+              208
+            ],
+            [
+              465,
+              187
+            ]
+          ]
+        },
+        "comet": {
+          "comet_xy": [
+            119.73,
+            210.51
+          ],
+          "comet_angle": 5.12
+        }
+      },
       "seed": 2142376536,
       "fwhm_px": [
         3.318,
@@ -1459,6 +1647,18 @@
         "comet",
         "bad_column"
       ],
+      "artifact_detail": {
+        "comet": {
+          "comet_xy": [
+            195.6,
+            367.02
+          ],
+          "comet_angle": 4.18
+        },
+        "bad_column": {
+          "bad_column_x": 93
+        }
+      },
       "seed": 3689350064,
       "fwhm_px": [
         3.118,
@@ -1479,6 +1679,41 @@
         "cr_sequence",
         "ghost"
       ],
+      "artifact_detail": {
+        "cr_sequence": {
+          "cr_sequence_xy": [
+            [
+              429.82,
+              189.76
+            ],
+            [
+              199.22,
+              253.33
+            ],
+            [
+              309.49,
+              70.48
+            ],
+            [
+              63.22,
+              296.44
+            ]
+          ],
+          "cr_sequence_ang": [
+            5.42,
+            4.34,
+            0.25,
+            5.94
+          ]
+        },
+        "ghost": {
+          "ghost_xy": [
+            384.26,
+            260.9
+          ],
+          "ghost_r": 12.15
+        }
+      },
       "seed": 2936683994,
       "fwhm_px": [
         3.05,
@@ -1499,6 +1734,20 @@
         "cosmic_ray",
         "bad_column"
       ],
+      "artifact_detail": {
+        "cosmic_ray": {
+          "cosmic_ray_frame": 1,
+          "cosmic_ray_xy": [
+            446.93,
+            313.63
+          ],
+          "cosmic_ray_angle": 5.18,
+          "cosmic_ray_len": 6.65
+        },
+        "bad_column": {
+          "bad_column_x": 409
+        }
+      },
       "seed": 701727113,
       "fwhm_px": [
         3.013,
@@ -1603,6 +1852,11 @@
       "artifacts": [
         "bad_column"
       ],
+      "artifact_detail": {
+        "bad_column": {
+          "bad_column_x": 98
+        }
+      },
       "seed": 3873320391,
       "fwhm_px": [
         3.06,
@@ -1763,6 +2017,24 @@
       "artifacts": [
         "hot_pixels"
       ],
+      "artifact_detail": {
+        "hot_pixels": {
+          "hot_pixels": [
+            [
+              377,
+              233
+            ],
+            [
+              448,
+              142
+            ],
+            [
+              186,
+              72
+            ]
+          ]
+        }
+      },
       "seed": 1417325237,
       "fwhm_px": [
         3.136,
@@ -1952,6 +2224,26 @@
         "cosmic_ray",
         "galaxy"
       ],
+      "artifact_detail": {
+        "cosmic_ray": {
+          "cosmic_ray_frame": 3,
+          "cosmic_ray_xy": [
+            135.66,
+            333.31
+          ],
+          "cosmic_ray_angle": 2.69,
+          "cosmic_ray_len": 7.04
+        },
+        "galaxy": {
+          "galaxy_xy": [
+            418.66,
+            372.85
+          ],
+          "galaxy_sx": 5.21,
+          "galaxy_sy": 3.29,
+          "galaxy_angle": 3.99
+        }
+      },
       "seed": 972014085,
       "fwhm_px": [
         3.468,
@@ -2085,6 +2377,24 @@
         "comet",
         "cosmic_ray"
       ],
+      "artifact_detail": {
+        "comet": {
+          "comet_xy": [
+            253.36,
+            197.02
+          ],
+          "comet_angle": 3.79
+        },
+        "cosmic_ray": {
+          "cosmic_ray_frame": 3,
+          "cosmic_ray_xy": [
+            446.4,
+            62.51
+          ],
+          "cosmic_ray_angle": 2.3,
+          "cosmic_ray_len": 15.32
+        }
+      },
       "seed": 3476032290,
       "fwhm_px": [
         3.026,
@@ -2106,6 +2416,29 @@
         "galaxy",
         "comet"
       ],
+      "artifact_detail": {
+        "satellite": {
+          "satellite_frame": 0,
+          "satellite_y0": 347.08,
+          "satellite_y1": 448.77
+        },
+        "galaxy": {
+          "galaxy_xy": [
+            191.91,
+            433.43
+          ],
+          "galaxy_sx": 6.94,
+          "galaxy_sy": 4.47,
+          "galaxy_angle": 3.19
+        },
+        "comet": {
+          "comet_xy": [
+            278.77,
+            188.52
+          ],
+          "comet_angle": 1.99
+        }
+      },
       "seed": 2021183321,
       "fwhm_px": [
         3.35,
@@ -2323,6 +2656,16 @@
         "bad_column",
         "satellite"
       ],
+      "artifact_detail": {
+        "bad_column": {
+          "bad_column_x": 406
+        },
+        "satellite": {
+          "satellite_frame": 3,
+          "satellite_y0": 116.97,
+          "satellite_y1": 101.8
+        }
+      },
       "seed": 3128322995,
       "fwhm_px": [
         3.152,
@@ -2344,6 +2687,32 @@
         "hot_pixels",
         "satellite"
       ],
+      "artifact_detail": {
+        "bad_column": {
+          "bad_column_x": 239
+        },
+        "hot_pixels": {
+          "hot_pixels": [
+            [
+              440,
+              247
+            ],
+            [
+              446,
+              175
+            ],
+            [
+              362,
+              200
+            ]
+          ]
+        },
+        "satellite": {
+          "satellite_frame": 0,
+          "satellite_y0": 152.83,
+          "satellite_y1": 96.02
+        }
+      },
       "seed": 1833505059,
       "fwhm_px": [
         3.032,
@@ -2365,6 +2734,38 @@
         "cosmic_ray",
         "satellite"
       ],
+      "artifact_detail": {
+        "hot_pixels": {
+          "hot_pixels": [
+            [
+              358,
+              234
+            ],
+            [
+              346,
+              200
+            ],
+            [
+              173,
+              430
+            ]
+          ]
+        },
+        "cosmic_ray": {
+          "cosmic_ray_frame": 3,
+          "cosmic_ray_xy": [
+            244.52,
+            366.78
+          ],
+          "cosmic_ray_angle": 0.68,
+          "cosmic_ray_len": 6.68
+        },
+        "satellite": {
+          "satellite_frame": 2,
+          "satellite_y0": 239.68,
+          "satellite_y1": 244.54
+        }
+      },
       "seed": 64863369,
       "fwhm_px": [
         3.31,
@@ -2470,6 +2871,24 @@
         "comet",
         "cosmic_ray"
       ],
+      "artifact_detail": {
+        "comet": {
+          "comet_xy": [
+            235.14,
+            304.72
+          ],
+          "comet_angle": 3.03
+        },
+        "cosmic_ray": {
+          "cosmic_ray_frame": 1,
+          "cosmic_ray_xy": [
+            369.63,
+            419.55
+          ],
+          "cosmic_ray_angle": 5.05,
+          "cosmic_ray_len": 13.51
+        }
+      },
       "seed": 741258081,
       "fwhm_px": [
         3.068,
@@ -2630,6 +3049,15 @@
       "artifacts": [
         "comet"
       ],
+      "artifact_detail": {
+        "comet": {
+          "comet_xy": [
+            275.07,
+            302.88
+          ],
+          "comet_angle": 1.31
+        }
+      },
       "seed": 2810855744,
       "fwhm_px": [
         3.179,
@@ -2819,6 +3247,20 @@
         "cosmic_ray",
         "bad_column"
       ],
+      "artifact_detail": {
+        "cosmic_ray": {
+          "cosmic_ray_frame": 2,
+          "cosmic_ray_xy": [
+            60.06,
+            346.58
+          ],
+          "cosmic_ray_angle": 0.44,
+          "cosmic_ray_len": 13.4
+        },
+        "bad_column": {
+          "bad_column_x": 56
+        }
+      },
       "seed": 2366543085,
       "fwhm_px": [
         3.478,
@@ -2951,6 +3393,11 @@
       "artifacts": [
         "bad_column"
       ],
+      "artifact_detail": {
+        "bad_column": {
+          "bad_column_x": 262
+        }
+      },
       "seed": 2623708753,
       "fwhm_px": [
         3.437,
@@ -2971,6 +3418,26 @@
         "galaxy",
         "cosmic_ray"
       ],
+      "artifact_detail": {
+        "galaxy": {
+          "galaxy_xy": [
+            225.04,
+            115.9
+          ],
+          "galaxy_sx": 6.7,
+          "galaxy_sy": 4.46,
+          "galaxy_angle": 5.09
+        },
+        "cosmic_ray": {
+          "cosmic_ray_frame": 2,
+          "cosmic_ray_xy": [
+            181.1,
+            115.41
+          ],
+          "cosmic_ray_angle": 2.2,
+          "cosmic_ray_len": 13.82
+        }
+      },
       "seed": 2346498089,
       "fwhm_px": [
         3.391,
@@ -3187,6 +3654,34 @@
       "artifacts": [
         "cr_sequence"
       ],
+      "artifact_detail": {
+        "cr_sequence": {
+          "cr_sequence_xy": [
+            [
+              195.27,
+              149.68
+            ],
+            [
+              138.61,
+              107.36
+            ],
+            [
+              261.27,
+              416.34
+            ],
+            [
+              171.87,
+              415.21
+            ]
+          ],
+          "cr_sequence_ang": [
+            3.82,
+            4.43,
+            5.37,
+            0.3
+          ]
+        }
+      },
       "seed": 812240737,
       "fwhm_px": [
         3.407,
@@ -3207,6 +3702,37 @@
         "cr_sequence",
         "bad_column"
       ],
+      "artifact_detail": {
+        "cr_sequence": {
+          "cr_sequence_xy": [
+            [
+              463.06,
+              171.53
+            ],
+            [
+              426.47,
+              275.1
+            ],
+            [
+              436.03,
+              443.48
+            ],
+            [
+              145.17,
+              188.71
+            ]
+          ],
+          "cr_sequence_ang": [
+            4.25,
+            2.3,
+            5.97,
+            6.0
+          ]
+        },
+        "bad_column": {
+          "bad_column_x": 187
+        }
+      },
       "seed": 220170343,
       "fwhm_px": [
         3.183,
@@ -3228,6 +3754,29 @@
         "satellite",
         "cosmic_ray"
       ],
+      "artifact_detail": {
+        "comet": {
+          "comet_xy": [
+            344.43,
+            392.85
+          ],
+          "comet_angle": 6.17
+        },
+        "satellite": {
+          "satellite_frame": 2,
+          "satellite_y0": 281.81,
+          "satellite_y1": 266.8
+        },
+        "cosmic_ray": {
+          "cosmic_ray_frame": 0,
+          "cosmic_ray_xy": [
+            254.11,
+            332.48
+          ],
+          "cosmic_ray_angle": 4.1,
+          "cosmic_ray_len": 7.85
+        }
+      },
       "seed": 1218627383,
       "fwhm_px": [
         3.134,
@@ -3332,6 +3881,15 @@
       "artifacts": [
         "ghost"
       ],
+      "artifact_detail": {
+        "ghost": {
+          "ghost_xy": [
+            358.03,
+            295.32
+          ],
+          "ghost_r": 9.5
+        }
+      },
       "seed": 910658081,
       "fwhm_px": [
         3.156,
@@ -3493,6 +4051,39 @@
         "satellite",
         "cr_sequence"
       ],
+      "artifact_detail": {
+        "satellite": {
+          "satellite_frame": 2,
+          "satellite_y0": 117.06,
+          "satellite_y1": 309.19
+        },
+        "cr_sequence": {
+          "cr_sequence_xy": [
+            [
+              458.15,
+              158.16
+            ],
+            [
+              421.06,
+              327.42
+            ],
+            [
+              463.54,
+              120.57
+            ],
+            [
+              176.28,
+              278.55
+            ]
+          ],
+          "cr_sequence_ang": [
+            0.82,
+            4.14,
+            3.89,
+            1.96
+          ]
+        }
+      },
       "seed": 1163738627,
       "fwhm_px": [
         3.443,

@@ -413,6 +413,28 @@ def render_test(method, slot):
     }
 
 
+# Where each artifact actually is. Saved to ground_truth.json so the data can
+# be audited (and a loud false spot traced to its cause) without re-deriving it.
+ART_KEYS = {
+    "hot_pixels": ["hot_pixels"],
+    "cosmic_ray": ["cosmic_ray_frame", "cosmic_ray_xy", "cosmic_ray_angle", "cosmic_ray_len"],
+    "cr_sequence": ["cr_sequence_xy", "cr_sequence_ang"],
+    "satellite": ["satellite_frame", "satellite_y0", "satellite_y1"],
+    "ghost": ["ghost_xy", "ghost_r"],
+    "bad_column": ["bad_column_x"],
+    "comet": ["comet_xy", "comet_angle"],
+    "galaxy": ["galaxy_xy", "galaxy_sx", "galaxy_sy", "galaxy_angle"],
+}
+
+
+def artifact_detail(artifacts, atruth):
+    def clean(v):
+        if isinstance(v, (list, tuple)):
+            return [clean(x) for x in v]
+        return round(float(v), 2) if isinstance(v, float) else v
+    return {a: {k: clean(atruth[k]) for k in ART_KEYS[a]} for a in artifacts}
+
+
 def build_test(method, slot, out_root):
     """Render one test and write its four PNGs."""
     r = render_test(method, slot)
@@ -441,6 +463,7 @@ def build_test(method, slot, out_root):
         "asteroids": asteroids,
         "star_density": round(r["density"], 3),
         "artifacts": r["artifacts"],
+        "artifact_detail": artifact_detail(r["artifacts"], r["artifact_truth"]),
         "seed": r["seed"],
         "fwhm_px": [round(f, 3) for f in r["fwhms"]],
     }
