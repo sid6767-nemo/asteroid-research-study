@@ -78,6 +78,37 @@ function saveResult(row) {
   const all = loadResults();
   all.push(row);
   try { localStorage.setItem(STORE_KEY, JSON.stringify(all)); } catch (e) {}
+  // Researcher mode is for your own testing, so those runs are never sent.
+  if (!isResearcher()) {
+    const k = `${row.participant}|${row.method}`, d = getDirty();
+    if (!d.includes(k)) { d.push(k); setDirty(d); }
+    flushSync();
+  }
+}
+
+// Results are stored locally first, then sent to the researcher's private
+// database. Each send carries ALL of that participant's rows for the method and
+// overwrites the same file, so retrying can never duplicate anything. A send that
+// fails (offline, server down) stays queued and is retried on the next screen.
+const getDirty = () => { try { return JSON.parse(localStorage.getItem("adl.dirty") || "[]"); } catch (e) { return []; } };
+const setDirty = (a) => lsSet("adl.dirty", JSON.stringify(a));
+async function flushSync() {
+  const dirty = getDirty();
+  if (!dirty.length) return true;
+  const left = [];
+  for (const key of dirty) {
+    const [participant, method] = key.split("|");
+    const rows = loadResults().filter((r) => r.participant === participant && r.method === method);
+    try {
+      const res = await fetch("/api/submit", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ participant, method, rows }),
+      });
+      if (!res.ok) left.push(key);
+    } catch (e) { left.push(key); }
+  }
+  setDirty(left);
+  return left.length === 0;
 }
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -226,7 +257,7 @@ function renderHome(notice) {
 
       <aside class="study-note">
         <span class="study-note-icon" aria-hidden="true">i</span>
-        <span><strong>About this study.</strong> The pictures are synthetic, with hidden asteroids. There is no right way to search; work however feels natural. Your results are saved on this device, and at the end you can download a file to send back.</span>
+        <span><strong>About this study.</strong> The pictures are synthetic, with hidden asteroids. There is no right way to search; work however feels natural. When you finish a test, your ID, group and answers are sent to the researcher. No name or other personal details are collected, and you can download your own copy at the end.</span>
       </aside>
     </section>`;
   const preview = () => { document.querySelector("#pidPreview").textContent = getParticipant() || "—"; };
@@ -245,6 +276,7 @@ function renderHome(notice) {
     lsSet("adl.pnum", n === "0" ? "" : n);
     preview();
   });
+  flushSync();
   document.querySelector("#audioDev").addEventListener("change", (e) => setAudio(e.target.value));
   document.querySelector("#vis").addEventListener("change", (e) => lsSet("adl.vis", e.target.checked ? "1" : "0"));
   document.querySelector("#hear").addEventListener("change", (e) => lsSet("adl.hear", e.target.checked ? "1" : "0"));
@@ -283,6 +315,7 @@ function renderResults() {
       <div class="results-actions">
         <button class="primary-button" id="csvBtn" type="button" ${rows.length ? "" : "disabled"}>Download CSV</button>
         <button class="secondary-button" id="clearBtn" type="button" ${rows.length ? "" : "disabled"}>Clear all</button>
+        <button class="secondary-button" id="dbBtn" type="button">Download everyone (database)</button>
         <span class="results-meta">${rows.length} test${rows.length === 1 ? "" : "s"} recorded. Clearing browser data erases these, so download often.</span>
       </div>
       <div class="table-wrap">
@@ -299,6 +332,10 @@ function renderResults() {
     a.download = `asteroid-study-results-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(a.href);
+  });
+  document.querySelector("#dbBtn").addEventListener("click", () => {
+    const key = prompt("Researcher key (from your .env.researcher file):");
+    if (key) location.href = `/api/export?key=${encodeURIComponent(key.trim())}`;
   });
   document.querySelector("#clearBtn").addEventListener("click", () => {
     if (confirm("Delete every saved result from this device? Download the CSV first.")) {
@@ -1105,10 +1142,16 @@ function renderSummary(slug) {
       <button class="secondary-button" id="dlBtn" type="button">Download my results</button>
       <a class="secondary-button" href="#/">Back to methods</a>
     </div>
-    <p class="results-meta">Please send the downloaded file to the person who gave you this link.</p>
+    <p class="results-meta" id="syncStatus">Sending your results to the researcher…</p>
     <div id="detail" class="detail-grid" hidden>${detail}</div>
   </section>`;
 
+  const status = document.querySelector("#syncStatus");
+  flushSync().then((ok) => {
+    status.textContent = ok
+      ? "Your results have been sent to the researcher. You can also keep your own copy with the download button."
+      : "Your results could not be sent yet. Please use Download my results and send the file to the person who gave you this link.";
+  });
   animateCount(document.querySelector("#cntFound"), found);
   animateCount(document.querySelector("#cntPresent"), present);
   animateCount(document.querySelector("#cntFp"), fp);
