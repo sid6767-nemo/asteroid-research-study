@@ -1525,6 +1525,17 @@ function route() {
   window.scrollTo({ top: 0, behavior: "instant" });
 }
 
+// One-time move from the old typed IDs (group + a number the person chose) to
+// assigned ones. Without it, anyone who took part before the change was treated
+// as a stranger on their own device: the form came back and their results page
+// stayed locked. Only migrates an old ID that actually has results here.
+(function migrateLegacyId() {
+  const g = lsGet("adl.group"), n = lsGet("adl.pnum");
+  if (lsGet("adl.pid") || !g || !/^[0-9]{1,3}$/.test(n)) return;
+  const old = `${g}${n}`;
+  if (loadResults().some((r) => r.participant === old)) lsSet("adl.pid", old);
+})();
+
 window.addEventListener("hashchange", route);
 document.addEventListener("click", (e) => {
   if (!e.target.closest(".next-person")) return;
