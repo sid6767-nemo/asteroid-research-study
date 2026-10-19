@@ -44,4 +44,58 @@ function falseAlarms(row) {
   return Number(row.false_positives) || 0;
 }
 
-module.exports = { METHODS, ID, COLUMNS, toCsv, falseAlarms };
+const SHOWN = ["blink", "sid", "conventional"];   // the three human methods
+const N_TESTS = 8;
+const sum = (a, f) => a.reduce((t, x) => t + f(x), 0);
+
+// rows -> the exact object the results page shows. Pure, so it can be tested
+// without a database.
+function buildStats(allRows) {
+  const people = new Map();
+  for (const r of allRows) {
+    if (!SHOWN.includes(r.method)) continue;
+    const k = `${r.participant}|${r.method}`;
+    if (!people.has(k)) people.set(k, { participant: r.participant, group: r.group || "", method: r.method, tests: new Map() });
+    people.get(k).tests.set(Number(r.test), r);           // latest row per test wins
+  }
+
+  const peopleOut = [...people.values()].map((p) => {
+    const rows = [...p.tests.values()];
+    const times = rows
+      .filter((r) => r.time_used_s !== "" && r.time_used_s != null)
+      .map((r) => Number(r.time_used_s))
+      .filter((t) => Number.isFinite(t) && t > 0);
+    return {
+      participant: p.participant, group: p.group, method: p.method,
+      tests_done: rows.length, complete: rows.length === N_TESTS,
+      found: sum(rows, (r) => Number(r.found) || 0),
+      present: sum(rows, (r) => Number(r.asteroids_present) || 0),
+      false_alarms: sum(rows, falseAlarms),
+      avg_time_s: times.length ? Math.round(sum(times, (t) => t) / times.length) : null,
+    };
+  }).sort((a, b) => a.method.localeCompare(b.method) || a.participant.localeCompare(b.participant, undefined, { numeric: true }));
+
+  // The comparison uses only people who finished all eight tests of a method:
+  // someone who stopped early skipped the hardest tests and would flatter it.
+  const methods = SHOWN.map((m) => {
+    const started = peopleOut.filter((p) => p.method === m);
+    const done = started.filter((p) => p.complete);
+    const found = sum(done, (p) => p.found), present = sum(done, (p) => p.present);
+    const fa = sum(done, (p) => p.false_alarms);
+    return {
+      method: m, people_started: started.length, people_complete: done.length, found, present,
+      detection_rate: present ? found / present : null,
+      false_alarms_per_test: done.length ? fa / (done.length * N_TESTS) : null,
+    };
+  });
+  const ranked = methods.filter((m) => m.people_complete > 0);
+  const pick = (key, dir) => ranked.length < 2 ? null
+    : ranked.reduce((best, m) => (dir * (m[key] - best[key]) > 0 ? m : best)).method;
+
+  return {
+    people: peopleOut, methods,
+    best: { highest_detection: pick("detection_rate", 1), fewest_false_alarms: pick("false_alarms_per_test", -1) },
+  };
+}
+
+module.exports = { METHODS, ID, COLUMNS, toCsv, falseAlarms, buildStats };
