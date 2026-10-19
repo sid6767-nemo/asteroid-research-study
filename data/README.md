@@ -15,8 +15,16 @@ data/previews/                             # git-ignored scratch, incl. calibrat
 ## The plan
 
 All four methods run the **identical** plan, so test N means the same conditions
-whichever method it is under. Only the star field, positions and motions are
-drawn fresh per method, so an answer cannot be carried between methods.
+whichever method it is under: the same number of asteroids, the same
+brightnesses, the same speeds, the same star density and the same kinds of
+artifact. Only positions and directions are drawn fresh per method, so an answer
+cannot be carried between methods.
+
+Speeds, density and artifacts used to be drawn per method too. By chance Method
+A's asteroids then moved ~12% faster than Method C's (4.4 vs 3.9 px/frame) and C's
+fields were ~14% more crowded, both of which favour blinking. They are now drawn
+from the test number alone (all three methods: 4.07 px/frame, density 0.88, 17
+artifacts).
 
 | test | asteroids | mean strength (per frame) | mean Sid-score |
 |------|-----------|---------------------------|----------------|
@@ -58,6 +66,10 @@ beats a 1.5*FWHM aperture by 1.77x, and calibrating on aperture SNR once made
 every level that much easier than its label.
 
 ### Same conditions: measured
+
+(Measured before speeds, density and artifacts were matched; on the current
+images all 92 ordinary asteroids clear the 0.35 floor in Sid's score, lowest 0.54,
+the borderline ones pass at 0.56-0.77 and the below-noise ones are refused.)
 
 Scoring the real PNGs with `sonify.js`, mean score over each test's asteroids:
 

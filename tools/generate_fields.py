@@ -190,7 +190,7 @@ def build_starfield(rng, density):
     return stars
 
 
-def place_asteroids(rng, stars, n):
+def place_asteroids(rng, stars, speeds):
     """
     Choose n linear tracks that stay inside the frame.
 
@@ -199,10 +199,9 @@ def place_asteroids(rng, stars, n):
     """
     bright = [(sx, sy) for sx, sy, sf in stars if sf > 2000]
     tracks = []
-    for _ in range(n):
+    for speed in speeds:
         placed = False
         for _try in range(2000):
-            speed = rng.uniform(2.6, 5.8)           # pixels per frame
             theta = rng.uniform(0, 2 * math.pi)
             dx, dy = speed * math.cos(theta), speed * math.sin(theta)
             x = rng.uniform(MARGIN, SIZE - MARGIN)
@@ -223,6 +222,24 @@ def place_asteroids(rng, stars, n):
         if not placed:
             raise RuntimeError("could not place asteroid without overlap")
     return tracks
+
+
+def planned_speeds(slot, n):
+    """
+    How fast each asteroid moves, in px/frame, identical in every method.
+
+    Speed decides how far an asteroid jumps between frames, and bigger jumps are
+    easier to see by blinking. Drawing it per method made Method A's asteroids
+    move ~12% faster than Method C's by chance, which tilted the comparison.
+    Only the direction is still drawn per method.
+    """
+    r = np.random.default_rng(stable_seed("speed", slot))
+    return [float(v) for v in r.uniform(2.6, 5.8, size=n)]
+
+
+def shared_rng(kind, slot):
+    """A generator seeded by the test number alone, for things every method must share."""
+    return np.random.default_rng(stable_seed(kind, slot))
 
 
 def planned_snrs(slot, n, mean_snr):
@@ -370,9 +387,11 @@ def render_test(method, slot):
     plan = TEST_PLAN[slot]
     has_asteroid = plan is not None
 
-    density = float(rng.uniform(0.75, 1.2))
+    # same crowding and the same kinds of artifact in every method; star and
+    # artifact positions are still drawn per method
+    density = float(shared_rng("density", slot).uniform(0.75, 1.2))
     stars = build_starfield(rng, density)
-    artifacts = choose_artifacts(rng, has_asteroid)
+    artifacts = choose_artifacts(shared_rng("artifacts", slot), has_asteroid)
     atruth = artifact_truth(rng, artifacts)
 
     asteroids = []
@@ -380,7 +399,7 @@ def render_test(method, slot):
         fixed = plan.get("fixed", [])
         snrs = [(v, "regular") for v in
                 planned_snrs(slot, plan["n"] - len(fixed), plan["snr"])] + list(fixed)
-        for i, tr in enumerate(place_asteroids(rng, stars, plan["n"])):
+        for i, tr in enumerate(place_asteroids(rng, stars, planned_speeds(slot, plan["n"]))):
             asteroids.append({"id": i + 1, "snr": snrs[i][0], "tier": snrs[i][1],
                               "path": tr["path"], "motion": tr["motion"]})
 

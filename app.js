@@ -197,6 +197,7 @@ function teardown() {
   state.engine = null;
   state.onFrame = null;
   state.confirming = false;
+  state.building = null;
   state.beginTimer = null;
   if (state.keyHandler) { document.removeEventListener("keydown", state.keyHandler); state.keyHandler = null; }
 }
@@ -385,6 +386,7 @@ function renderWorkspace(slug, requestedTest = 1) {
   state.refused = 0;
   state.timerStarted = false;
   state.confirming = false;
+  state.building = null;
 
   document.title = `${method.title} · Asteroid Detection Lab`;
   app.innerHTML = `
@@ -451,7 +453,7 @@ function renderWorkspace(slug, requestedTest = 1) {
           </div>
           <div class="field-footer">
             <span>${FIELD_PX}×${FIELD_PX} px · registered frames</span>
-            <span id="fieldHint">${slug === "sid" ? "The frame changes by itself while you confirm" : "Change frame: keys 1–4, or , and ."}</span>
+            <span id="fieldHint">${slug === "sid" ? "The frame changes by itself while you confirm" : slug === "conventional" ? "Frames open one at a time as you mark" : "Change frame: keys 1–4, or , and ."}</span>
           </div>
         </section>
 
@@ -461,7 +463,7 @@ function renderWorkspace(slug, requestedTest = 1) {
           <div class="control-divider"></div>
           <ol class="instruction-list">
             <li><b>1</b><span>The clock starts on your first action. You have about two minutes.</span></li>
-            <li><b>2</b><span>${slug === "sid" ? "Move over the sky and listen. Click when you hear something real: the app follows it through the frames, and you click to confirm each one." : "Switch frames with keys 1–4 (or , and .) and mark every moving object you find."}</span></li>
+            <li><b>2</b><span>${slug === "sid" ? "Move over the sky and listen. Click when you hear something real: the app follows it through the frames, and you click to confirm each one." : slug === "conventional" ? "Click what you hear on frame 1. That opens frame 2: mark it there too, and so on to frame 4. You can go back to fix an earlier frame." : "Switch frames with keys 1–4 (or , and .) and mark every moving object you find."}</span></li>
             <li><b>3</b><span>Click a mark, on its own frame, to remove it. Press Finish test when you are done.</span></li>
           </ol>
           <div class="control-divider"></div>
@@ -537,20 +539,37 @@ function bindWorkspace(slug, testIndex) {
   // frames itself, so people cannot switch frames while hunting. That also stops
   // a click on frame 3 being read as a frame-1 position. After the test ends it
   // unlocks in researcher mode so the answer rings can be followed.
-  const lockFrames = slug === "sid";
+  //
+  // Method C unlocks frames one at a time. Free switching would let people
+  // flick 1-2-1-2 and turn it into blinking, which is Method A. A mark on the
+  // newest open frame opens the next one; earlier frames stay open so a mark
+  // can be corrected; the fourth mark saves the object and locks back to frame 1.
   const frameBtns = [document.querySelector("#previousFrame"), document.querySelector("#nextFrame")];
-  const framesLocked = () => lockFrames && !state.locked;
-  if (lockFrames) frameBtns.forEach((b) => { b.disabled = true; b.title = "Method B moves through the frames for you"; });
+  const openCount = () => {
+    if (state.locked) return N_FRAMES;
+    if (slug === "sid") return 1;
+    if (slug === "conventional") return state.building ? state.building.unlocked : 1;
+    return N_FRAMES;
+  };
+  function refreshFrameButtons() {
+    const one = openCount() <= 1;
+    frameBtns.forEach((b) => {
+      b.disabled = one;
+      b.title = one ? (slug === "sid" ? "Method B moves through the frames for you" : "Mark an object to open the next frame") : "";
+    });
+  }
+  state.refreshFrameButtons = refreshFrameButtons;
+  refreshFrameButtons();
 
   document.querySelector("#previousFrame").addEventListener("click", () => {
-    if (state.confirming || framesLocked()) return;      // the confirm step chooses the frame
-    frame = frame === 1 ? N_FRAMES : frame - 1;
-    showFrame();
+    const k = openCount();
+    if (state.confirming || k <= 1) return;      // the confirm step chooses the frame
+    stepFrame(frame <= 1 ? k : Math.min(frame - 1, k));
   });
   document.querySelector("#nextFrame").addEventListener("click", () => {
-    if (state.confirming || framesLocked()) return;
-    frame = frame === N_FRAMES ? 1 : frame + 1;
-    showFrame();
+    const k = openCount();
+    if (state.confirming || k <= 1) return;
+    stepFrame(frame >= k ? 1 : frame + 1);
   });
 
   // ---- marking -----------------------------------------------------------
@@ -566,13 +585,17 @@ function bindWorkspace(slug, testIndex) {
       // put it on frame k. Any other mark shows only on the frame it was made on.
       const at = mk.track && mk.track[frame - 1];
       if (!at && !state.locked && mk.frame !== frame) return;
+      // while an object is being built, saved marks are not clickable, so a
+      // click near one places the new mark instead of deleting the old one
+      const passive = !!state.building;
       const el = document.createElement("button");
       el.type = "button";
       el.className = "marker" + (mk.verdict ? ` marker--${mk.verdict}` : "");
       el.style.left = `${(at ? at[0] / FIELD_PX : mk.nx) * 100}%`;
       el.style.top = `${(at ? at[1] / FIELD_PX : mk.ny) * 100}%`;
       el.title = state.locked ? (mk.verdict || "") : "Click to remove";
-      if (!state.locked) {
+      if (passive) el.style.pointerEvents = "none";
+      if (!state.locked && !passive) {
         el.addEventListener("click", (e) => {
           e.stopPropagation();
           state.markers.splice(i, 1);
@@ -581,6 +604,16 @@ function bindWorkspace(slug, testIndex) {
       }
       layer.appendChild(el);
     });
+    if (state.building && !state.locked) {
+      const p = state.building.track[frame - 1];
+      if (p) {
+        const el = document.createElement("span");
+        el.className = "marker marker--building";
+        el.style.left = `${(p[0] / FIELD_PX) * 100}%`;
+        el.style.top = `${(p[1] / FIELD_PX) * 100}%`;
+        layer.appendChild(el);
+      }
+    }
     if (truthOverlay) {
       truthOverlay.forEach((pt) => {
         const el = document.createElement("span");
@@ -667,12 +700,13 @@ function bindWorkspace(slug, testIndex) {
   // Arrows already move the cursor in the listening methods, so those use 1-4
   // and , . instead; the visual method has no cursor, so arrows work there too.
   const onKey = (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey || state.confirming || framesLocked()) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || state.confirming || openCount() <= 1) return;
     if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
-    const prev = frame === 1 ? N_FRAMES : frame - 1;
-    const next = frame === N_FRAMES ? 1 : frame + 1;
+    const k = openCount();
+    const prev = frame <= 1 ? k : Math.min(frame - 1, k);
+    const next = frame >= k ? 1 : frame + 1;
     let to = null;
-    if (e.key >= "1" && e.key <= String(N_FRAMES)) to = Number(e.key);
+    if (e.key >= "1" && e.key <= String(k)) to = Number(e.key);
     else if (e.key === "," || e.key === "[") to = prev;
     else if (e.key === "." || e.key === "]") to = next;
     else if (!AUDIO_METHODS[slug] && e.key === "ArrowLeft") to = prev;
@@ -689,6 +723,7 @@ function bindWorkspace(slug, testIndex) {
   async function finish(reason = "view_results") {
     if (state.locked) return;
     state.locked = true;
+    state.building = null;
     if (state.timer) { clearInterval(state.timer); state.timer = null; }
     timerToggle.disabled = true;
     timerMinutes.disabled = true;
@@ -750,7 +785,7 @@ function bindWorkspace(slug, testIndex) {
     });
 
     if (isResearcher()) {
-      frameBtns.forEach((b) => { b.disabled = false; });
+      refreshFrameButtons();
       truthPaths = asteroids;
       redrawMarkers(overlayForFrame());
       showResults(rec, asteroids, present, found, falsePositives, duplicates);
@@ -898,7 +933,7 @@ function setupAudio(slug, testIndex, stage, redrawMarkers, getFrame, stepFrame) 
 
   const HUNT_HINT = confirms
     ? `Move with the mouse or arrow keys and press space (or click) on something you hear. A press scoring below ${Sonify.FLOOR_MIN} is refused. A kept mark is then followed through the other frames for you: you just click to confirm each one.`
-    : "Move with the mouse or arrow keys. Press space to mark what you hear. This baseline applies no detection gate.";
+    : "Listen on frame 1 and click (or press space) on what you hear. That opens frame 2: mark the same object there, then frame 3, then frame 4. Earlier frames stay open so you can fix a mark. No detection gate.";
   hintEl.textContent = HUNT_HINT;
 
   const pad = (n) => String(n).padStart(2, "0");
@@ -926,7 +961,7 @@ function setupAudio(slug, testIndex, stage, redrawMarkers, getFrame, stepFrame) 
 
   // throttle the heavy score the same way hunt.js does (90 ms)
   let needEval = true, lastEval = 0;
-  state.onFrame = () => { needEval = true; };
+  state.onFrame = () => { needEval = true; if (state.building) buildHint(); };
 
   /* Confirming, as in Asteroid Hunter: after a kept mark the participant walks
    * the other frames. The cursor starts where the object should be if it moves
@@ -1021,7 +1056,11 @@ function setupAudio(slug, testIndex, stage, redrawMarkers, getFrame, stepFrame) 
       case "ArrowUp":    moveTo(c.x, c.y - step); break;
       case "ArrowDown":  moveTo(c.x, c.y + step); break;
       case " ": act(); break;
-      case "Escape": if (state.confirming) cancelCandidate(); else handled = false; break;
+      case "Escape":
+        if (state.confirming) cancelCandidate();
+        else if (state.building) cancelBuild();
+        else handled = false;
+        break;
       default: handled = false;
     }
     if (handled) e.preventDefault();
@@ -1048,6 +1087,7 @@ function setupAudio(slug, testIndex, stage, redrawMarkers, getFrame, stepFrame) 
     }
     hintEl.className = "audio-hint";
     if (confirms) { startConfirm(); return; }
+    if (channel === "plain") { placeBuildMark(sc); return; }
     hintEl.textContent = `Marked at score ${sc.toFixed(2)}.`;
     state.markers.push({
       nx: state.cursor.x / FIELD_PX, ny: state.cursor.y / FIELD_PX,
@@ -1085,6 +1125,52 @@ function setupAudio(slug, testIndex, stage, redrawMarkers, getFrame, stepFrame) 
       }
     }
     return best.s > 0.15 ? [best.x, best.y] : [px, py];   // nothing stands out: trust the prediction
+  }
+
+  // Method C: one object, marked by hand on each frame in turn.
+  function placeBuildMark(sc) {
+    const f = getFrame(), c = [state.cursor.x, state.cursor.y];
+    if (!state.building) {
+      state.building = { track: [c], unlocked: 2, score: sc };
+      stepFrame(2);
+    } else {
+      const b = state.building;
+      b.track[f - 1] = c;                                  // place, or move an earlier one
+      if (f === b.unlocked) {
+        if (b.unlocked === N_FRAMES) { saveBuild(); return; }
+        b.unlocked += 1;
+        stepFrame(b.unlocked);
+      }
+    }
+    buildHint();
+    redrawMarkers();
+    state.refreshFrameButtons();
+  }
+
+  function buildHint() {
+    const b = state.building, f = getFrame();
+    hintEl.className = "audio-hint";
+    hintEl.textContent = f < b.unlocked
+      ? `Frame ${f}: click to move this frame's mark. Frames 1-${b.unlocked} are open (keys 1-${b.unlocked}).`
+      : `Frame ${f} is now open. Find the same object here and click it. You can go back to fix earlier frames; Esc cancels.`;
+  }
+
+  function saveBuild() {
+    const t = state.building.track;
+    state.markers.push({ nx: t[0][0] / FIELD_PX, ny: t[0][1] / FIELD_PX, frame: 1,
+                         score: state.building.score, track: t.slice() });
+    state.building = null;
+    stepFrame(1);
+    state.refreshFrameButtons();
+    hintEl.className = "audio-hint";
+    hintEl.textContent = `Object saved (${state.markers.length} so far). Back on frame 1: look for the next one.`;
+  }
+
+  function cancelBuild() {
+    state.building = null;
+    stepFrame(1);
+    state.refreshFrameButtons();
+    hintEl.textContent = "Cancelled. Nothing was recorded for that object.";
   }
 
   function startConfirm() {
