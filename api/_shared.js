@@ -89,8 +89,13 @@ function buildStats(allRows) {
     };
   });
   const ranked = methods.filter((m) => m.people_complete > 0);
-  const pick = (key, dir) => ranked.length < 2 ? null
-    : ranked.reduce((best, m) => (dir * (m[key] - best[key]) > 0 ? m : best)).method;
+  // Every method sharing the best value, so an exact tie shows as "Method A / B"
+  // instead of quietly crowning whichever happened to be listed first.
+  const pick = (key, dir) => {
+    if (ranked.length < 2) return null;
+    const top = ranked.reduce((b, m) => (dir * (m[key] - b) > 0 ? m[key] : b), ranked[0][key]);
+    return ranked.filter((m) => Math.abs(m[key] - top) < 1e-9).map((m) => m.method);
+  };
 
   return {
     people: peopleOut, methods,

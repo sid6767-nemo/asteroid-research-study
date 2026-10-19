@@ -1220,12 +1220,21 @@ async function renderDatabase() {
 
   const pct = (x) => (x == null ? "—" : `${(x * 100).toFixed(0)}%`);
   const label = (m) => METHODS[m] ? METHODS[m].title : m;
+  // one method or a tie: ["blink","sid"] -> "Method A / B"
+  const labelAll = (v) => {
+    const list = v == null ? [] : (Array.isArray(v) ? v : [v]);
+    return list.length > 1 ? `Method ${list.map((m) => (METHODS[m] ? METHODS[m].number : m)).join(" / ")}` : label(list[0]);
+  };
+  // What genuinely sets a method apart, shown as a small tag on its card. Only
+  // Method B has one: it follows the object through the frames by itself.
+  const TAGS = { sid: "Auto-tracking" };
   const groupLabel = (g) => (GROUPS.find((x) => x.slug === g) || { label: g || "—" }).label;
   const withData = data.methods.filter((m) => m.people_complete > 0);
   const thin = withData.length < HUMAN_METHODS.length || withData.some((m) => m.people_complete < 5);
 
   const cards = data.methods.map((m) => `
     <div class="tally-tile">
+      ${TAGS[m.method] ? `<em class="gild-tag">${TAGS[m.method]}</em>` : ""}
       <span>${label(m.method)}</span>
       <b>${pct(m.detection_rate)}</b>
       <small>asteroids found</small>
@@ -1234,8 +1243,8 @@ async function renderDatabase() {
     </div>`).join("");
 
   const bestLine = data.best.highest_detection
-    ? `<p><b>Highest detection so far:</b> ${label(data.best.highest_detection)}<br>
-       <b>Fewest false alarms so far:</b> ${label(data.best.fewest_false_alarms)}</p>`
+    ? `<p><b>Highest detection so far:</b> ${labelAll(data.best.highest_detection)}<br>
+       <b>Fewest false alarms so far:</b> ${labelAll(data.best.fewest_false_alarms)}</p>`
     : "<p>Not enough finished runs yet to compare the methods.</p>";
 
   const rows = data.people.map((p) => `
