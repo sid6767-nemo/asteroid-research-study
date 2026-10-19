@@ -1169,3 +1169,13 @@ a { color: inherit; }
 .pid-preview b { color: #8fb0ff; font: 600 .85rem "DM Mono", monospace; }
 .chk { display: inline-flex; align-items: center; gap: 6px; color: #9aa7bd; font-size: .76rem; cursor: pointer; }
 .chk input { accent-color: #6f9bff; }
+
+/* read-only results page, the all-three-methods ask, and the link at the bottom */
+.ask-line { max-width: 720px; margin: 0 0 16px; padding: 10px 14px; border: 1px solid rgba(140,180,255,.3); border-radius: 12px; background: rgba(60,100,190,.12); color: #c9d6ee; font-size: .84rem; line-height: 1.55; }
+.ask-line b { color: #fff; }
+.db-link { margin: 26px 0 0; text-align: center; }
+.db-link a { color: #8fb0ff; text-decoration: none; font-size: .82rem; }
+.db-link a:hover { text-decoration: underline; }
+.db-heading { margin: 26px 0 10px; color: #e7edf8; font-size: 1.05rem; }
+.notice-card--wide { max-width: none; margin: 18px 0; }
+.tally-tile small { display: block; margin-top: 4px; color: #8894a8; font-size: .74rem; }

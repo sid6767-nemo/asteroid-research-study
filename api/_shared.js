@@ -18,4 +18,30 @@ const cell = (v) => {
 const toCsv = (rows) =>
   [COLUMNS.join(","), ...rows.map((r) => COLUMNS.map((c) => cell(r[c])).join(","))].join("\n");
 
-module.exports = { METHODS, ID, COLUMNS, toCsv };
+// A wrong object marked in several frames is ONE false alarm (see app.js).
+const FALSE_CLUSTER_PX = 30;
+function clusterCount(points) {
+  const parent = points.map((_, i) => i);
+  const find = (i) => (parent[i] === i ? i : (parent[i] = find(parent[i])));
+  for (let i = 0; i < points.length; i += 1) {
+    for (let j = i + 1; j < points.length; j += 1) {
+      if (Math.hypot(points[i][0] - points[j][0], points[i][1] - points[j][1]) <= FALSE_CLUSTER_PX) {
+        parent[find(i)] = find(j);
+      }
+    }
+  }
+  return new Set(points.map((_, i) => find(i))).size;
+}
+// Recomputed from the stored marks, so rows saved under the old counting rule
+// are shown correctly without touching the stored data.
+function falseAlarms(row) {
+  try {
+    const marks = JSON.parse(row.marks_json || "null");
+    if (Array.isArray(marks)) {
+      return clusterCount(marks.filter((m) => m && m.v === "fp").map((m) => [m.x, m.y]));
+    }
+  } catch (e) { /* fall through to the stored figure */ }
+  return Number(row.false_positives) || 0;
+}
+
+module.exports = { METHODS, ID, COLUMNS, toCsv, falseAlarms };

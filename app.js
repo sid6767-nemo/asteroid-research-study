@@ -231,6 +231,8 @@ function renderHome(notice) {
         <p class="hero-note">You will try a few ways of finding faint moving asteroids in telescope images. Each method has eight short tests of about two minutes. Your answers appear after you finish all eight.</p>
       </div>
 
+      <p class="ask-line">Please try <b>all three methods</b> (A, B and C), in any order. The comparison is only accurate when the same people try each one. Short on time? Even one method helps.</p>
+
       ${researcher ? '<p class="researcher-badge">Researcher mode is on: answers show after every test and Method D is listed. <a href="#/researcher-off">Turn off</a></p>' : ""}
       ${notice ? `<p class="notice-line">${esc(notice)}</p>` : ""}
 
@@ -274,8 +276,9 @@ function renderHome(notice) {
 
       <aside class="study-note">
         <span class="study-note-icon" aria-hidden="true">i</span>
-        <span><strong>About this study.</strong> The pictures are synthetic, with hidden asteroids. There is no right way to search; work however feels natural. When you finish a test, your ID, group and answers are sent to the researcher. No name or other personal details are collected, and you can download your own copy at the end.</span>
+        <span><strong>About this study.</strong> The pictures are synthetic, with hidden asteroids. There is no right way to search; work however feels natural. When you finish a test, your ID, group and answers are sent to the researcher. No name or other personal details are collected. Scores are shown to everyone by ID only in the read-only results page below, and you can download your own copy at the end.</span>
       </aside>
+      <p class="db-link"><a href="#/database">View database →</a></p>
     </section>`;
   const preview = () => { document.querySelector("#pidPreview").textContent = getParticipant() || "—"; };
   preview();
@@ -1113,6 +1116,109 @@ function animateCount(el, target, ms = 1400) {
   }, 30);
 }
 
+const HUMAN_METHODS = ["blink", "sid", "conventional"];
+
+// Which of the three methods this participant has finished, and what to do next.
+function methodsNudge() {
+  const finished = HUMAN_METHODS.filter((sl) => doneTests(sl).size === N_TESTS);
+  const todo = HUMAN_METHODS.filter((sl) => !finished.includes(sl));
+  const chips = HUMAN_METHODS.map((sl) =>
+    `<span class="chip ${finished.includes(sl) ? "is-found" : "is-missed"}">${METHODS[sl].title} ${finished.includes(sl) ? "✓" : "–"}</span>`).join("");
+  const next = todo.length ? (nextTestFor(todo[0]) || 1) : null;
+  return `<div class="notice-card notice-card--wide">
+    <h2>Methods you have finished</h2>
+    <div class="detail-chips" style="justify-content:center;margin-bottom:12px">${chips}</div>
+    ${todo.length
+      ? `<p>For the most accurate comparison, please try all three methods.</p>
+         <a class="primary-button" href="#/method/${todo[0]}/test/${next}">Try ${METHODS[todo[0]].title} →</a>`
+      : "<p>Thank you. You have done all three methods.</p>"}
+  </div>`;
+}
+
+// The read-only results page. Locked until the participant has finished a whole
+// method, so seeing "best method so far" cannot influence their own answers.
+function unlockedDatabase() {
+  return isResearcher() || HUMAN_METHODS.some((sl) => doneTests(sl).size === N_TESTS);
+}
+
+async function renderDatabase() {
+  document.title = "Study results · Asteroid Detection Lab";
+  const head = `
+    <div class="workspace-head">
+      <a class="back-link" href="#/" aria-label="Back to methods">←</a>
+      <div class="workspace-title"><span class="workspace-kicker">Read-only</span><h1>Study results so far</h1></div>
+    </div>`;
+  if (!unlockedDatabase()) {
+    app.innerHTML = `<section class="workspace-view">${head}
+      <div class="notice-card"><h2>Available after your first method</h2>
+        <p>Finish all eight tests of one method and this page opens. It stays closed until then so seeing other people's scores cannot change how you search.</p>
+        <a class="primary-button" href="#/">Back to the methods</a></div></section>`;
+    return;
+  }
+  app.innerHTML = `<section class="workspace-view">${head}<p class="results-meta">Loading…</p></section>`;
+
+  let data;
+  try {
+    const res = await fetch("/api/stats");
+    if (!res.ok) throw new Error(String(res.status));
+    data = await res.json();
+  } catch (e) {
+    app.innerHTML = `<section class="workspace-view">${head}
+      <div class="notice-card"><h2>Could not load the results</h2><p>Please try again in a moment.</p>
+      <a class="primary-button" href="#/database">Retry</a></div></section>`;
+    return;
+  }
+
+  const pct = (x) => (x == null ? "—" : `${(x * 100).toFixed(0)}%`);
+  const label = (m) => METHODS[m] ? METHODS[m].title : m;
+  const groupLabel = (g) => (GROUPS.find((x) => x.slug === g) || { label: g || "—" }).label;
+  const withData = data.methods.filter((m) => m.people_complete > 0);
+  const thin = withData.length < HUMAN_METHODS.length || withData.some((m) => m.people_complete < 5);
+
+  const cards = data.methods.map((m) => `
+    <div class="tally-tile">
+      <span>${label(m.method)}</span>
+      <b>${pct(m.detection_rate)}</b>
+      <small>asteroids found</small>
+      <small>${m.false_alarms_per_test == null ? "—" : m.false_alarms_per_test.toFixed(2)} false alarms per test</small>
+      <small>${m.people_complete} finished · ${m.people_started} started</small>
+    </div>`).join("");
+
+  const bestLine = data.best.highest_detection
+    ? `<p><b>Highest detection so far:</b> ${label(data.best.highest_detection)}<br>
+       <b>Fewest false alarms so far:</b> ${label(data.best.fewest_false_alarms)}</p>`
+    : "<p>Not enough finished runs yet to compare the methods.</p>";
+
+  const rows = data.people.map((p) => `
+    <tr>
+      <td>${esc(p.participant)}</td>
+      <td>${esc(groupLabel(p.group))}</td>
+      <td>${esc(label(p.method))}</td>
+      <td>${p.tests_done} / ${N_TESTS}</td>
+      <td>${p.found} / ${p.present}</td>
+      <td>${p.present ? pct(p.found / p.present) : "—"}</td>
+      <td>${p.false_alarms}</td>
+      <td>${p.avg_time_s == null ? "—" : p.avg_time_s + " s"}</td>
+    </tr>`).join("");
+
+  app.innerHTML = `<section class="workspace-view">${head}
+    <p class="results-meta">Updates as people finish. Shown by ID only, no names, and nobody can change it from here. The comparison counts only people who finished all ${N_TESTS} tests of a method.</p>
+    <div class="tally">${cards}</div>
+    <div class="notice-card notice-card--wide">
+      <h2>Best method so far</h2>
+      ${bestLine}
+      ${thin ? '<p class="results-meta">Treat this as a hint, not a result: some methods have fewer than 5 people who finished, or none yet.</p>' : ""}
+    </div>
+    <h2 class="db-heading">Everyone</h2>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>ID</th><th>Group</th><th>Method</th><th>Tests</th><th>Found</th><th>Rate</th><th>False alarms</th><th>Avg time / test</th></tr></thead>
+        <tbody>${rows || '<tr><td colspan="8">Nothing here yet.</td></tr>'}</tbody>
+      </table>
+    </div>
+  </section>`;
+}
+
 function renderSummary(slug) {
   const method = METHODS[slug];
   if (!method) { location.hash = "#/"; return; }
@@ -1156,6 +1262,7 @@ function renderSummary(slug) {
       <div class="tally-tile"><span>Asteroids there</span><b id="cntPresent">0</b></div>
       <div class="tally-tile"><span>False alarms</span><b id="cntFp">0</b></div>
     </div>
+    ${methodsNudge()}
     <div class="results-actions">
       <button class="primary-button" id="detailBtn" type="button">Detailed review</button>
       <button class="secondary-button" id="dlBtn" type="button">Download my results</button>
@@ -1203,7 +1310,8 @@ function route() {
     // every saved row needs an owner, so no ID means no tests
     state.afterId = hash;
     renderHome("Please choose who you are and a number to begin.");
-  } else if (hash === "#/results") renderResults();
+  } else if (hash === "#/database") renderDatabase();
+  else if (hash === "#/results") renderResults();
   else if (sum) renderSummary(sum[1]);
   else if (match) renderWorkspace(match[1], match[2] || 1);
   else renderHome();
