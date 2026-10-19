@@ -1,43 +1,42 @@
+// Participant-facing names are deliberately neutral. A label like "experimental"
+// or a name that flatters one method would nudge people towards it, so the
+// slug (blink / sid / conventional / automatic) appears only in the saved data.
 const METHODS = {
-  conventional: {
-    number: "01",
-    type: "Audio baseline",
-    title: "Conventional sonification",
-    short: "Listen to brightness and position mapped directly from the image.",
-    description: "Scan the field through a conventional image-sonification representation and mark every candidate you detect.",
-    accent: "cyan",
-    icon: "wave",
-    data: [["Scan position", "—"], ["Brightness", "—"], ["Pitch", "—"], ["Frame", "01 / 04"]],
-  },
-  sid: {
-    number: "02",
-    type: "Experimental method",
-    title: "Sid's Billionaire Idea",
-    short: "Explore a live shift-and-stack score through sound.",
-    description: "Move through the sky and candidate velocities. Listen for the response to strengthen as a trajectory aligns.",
-    accent: "violet",
-    icon: "signal",
-    data: [["Stack score", "—"], ["Velocity", "—"], ["Direction", "—"], ["Confidence", "—"]],
-  },
   blink: {
-    number: "03",
-    type: "Visual baseline",
-    title: "Visual blinking",
-    short: "Alternate aligned frames and look for a moving point.",
-    description: "Watch the registered telescope frames blink in sequence and mark every object that appears to move.",
+    number: "A",
+    type: "Visual",
+    title: "Method A",
+    short: "Watch the frames flip and look for what moves.",
+    description: "Watch the telescope frames blink in sequence and mark every object that appears to move.",
     accent: "blue",
     icon: "eye",
-    data: [["Current frame", "01 / 04"], ["Playback", "Paused"], ["Interval", "0.5 s"], ["Zoom", "1.0×"]],
+  },
+  sid: {
+    number: "B",
+    type: "Listening",
+    title: "Method B",
+    short: "Move over the sky and listen.",
+    description: "Move across the sky and listen. The sound responds to objects moving across all four frames. Mark what you hear; a kept mark is then confirmed frame by frame.",
+    accent: "violet",
+    icon: "signal",
+  },
+  conventional: {
+    number: "C",
+    type: "Listening",
+    title: "Method C",
+    short: "Move over each frame and listen.",
+    description: "Move across a frame and listen: brighter sounds louder and higher. Step through the frames, listen again, and mark every moving object you find.",
+    accent: "cyan",
+    icon: "wave",
   },
   automatic: {
-    number: "04",
-    type: "Software benchmark",
-    title: "Automatic shift-and-stack",
-    short: "Search candidate trajectories automatically and inspect the output.",
-    description: "The software will search the trajectory grid and return candidate positions, scores, speeds and directions.",
+    number: "D",
+    type: "Software",
+    title: "Method D",
+    short: "Search candidate trajectories automatically.",
+    description: "The software searches the trajectory grid and returns candidate positions.",
     accent: "amber",
     icon: "chip",
-    data: [["Trajectories", "—"], ["Candidates", "—"], ["Best score", "—"], ["Runtime", "—"]],
   },
 };
 
@@ -69,9 +68,26 @@ function saveResult(row) {
 }
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
+const isResearcher = () => { try { return localStorage.getItem("adl.researcher") === "1"; } catch (e) { return false; } };
+const setResearcher = (on) => { try { localStorage.setItem("adl.researcher", on ? "1" : "0"); } catch (e) {} };
+const getAudio = () => { try { return localStorage.getItem("adl.audio") || ""; } catch (e) { return ""; } };
+const setAudio = (v) => { try { localStorage.setItem("adl.audio", v); } catch (e) {} };
+
+// The latest saved row per test for this participant and method.
+function doneTests(slug) {
+  const pid = getParticipant(), m = new Map();
+  loadResults().forEach((r) => { if (r.method === slug && r.participant === pid) m.set(r.test, r); });
+  return m;
+}
+function nextTestFor(slug) {
+  const d = doneTests(slug);
+  for (let t = 1; t <= N_TESTS; t += 1) if (!d.has(t)) return t;
+  return null;
+}
+
 const CSV_COLUMNS = ["timestamp", "participant", "method", "test", "asteroids_present",
   "found", "false_positives", "duplicate_marks", "marks_total", "refused_presses",
-  "time_limit_s", "time_used_s", "ended_by", "per_asteroid"];
+  "time_limit_s", "time_used_s", "ended_by", "per_asteroid", "audio_device", "marks_json"];
 function buildCsv(rows) {
   const cell = (v) => {
     const t = v == null ? "" : String(v);
@@ -120,6 +136,8 @@ function teardown() {
   state.engine = null;
   state.onFrame = null;
   state.confirming = false;
+  state.beginTimer = null;
+  if (state.keyHandler) { document.removeEventListener("keydown", state.keyHandler); state.keyHandler = null; }
 }
 
 function methodCard(slug) {
@@ -139,43 +157,60 @@ function methodCard(slug) {
     </a>`;
 }
 
-function renderHome() {
+function renderHome(notice) {
   document.title = "Asteroid Detection Lab";
+  const researcher = isResearcher();
   app.innerHTML = `
     <section class="home-view">
       <div class="hero">
         <div>
-          <p class="eyebrow">Human detection study</p>
-          <h1>Four ways to find <em>what barely exists.</em></h1>
+          <p class="eyebrow">Research study</p>
+          <h1>Finding <em>what barely exists.</em></h1>
         </div>
-        <p class="hero-note">A controlled research interface for comparing how people—and one automatic benchmark—detect faint moving objects in telescope images.</p>
+        <p class="hero-note">You will try a few ways of finding faint moving asteroids in telescope images. Each method has eight short tests of about two minutes. Your answers appear after you finish all eight.</p>
       </div>
+
+      ${researcher ? '<p class="researcher-badge">Researcher mode is on: answers show after every test and Method D is listed. <a href="#/researcher-off">Turn off</a></p>' : ""}
+      ${notice ? `<p class="notice-line">${esc(notice)}</p>` : ""}
 
       <div class="pid-box">
         <label for="pid">Participant ID</label>
         <input id="pid" type="text" maxlength="24" autocomplete="off" placeholder="e.g. P01 (no names)" value="${esc(getParticipant())}">
-        <span>Saved on this device. Every finished test is recorded under this ID.</span>
-        <a href="#/results">Saved results →</a>
+        <label for="audioDev">Listening with</label>
+        <select id="audioDev">
+          ${["", "Headphones", "Speakers", "Not sure"].map((o) => `<option value="${o}"${getAudio() === o ? " selected" : ""}>${o || "choose…"}</option>`).join("")}
+        </select>
+        ${notice ? '<button id="pidGo" type="button" class="audio-start">Start</button>' : ""}
+        ${researcher ? '<a href="#/results">Saved results →</a>' : ""}
       </div>
 
-      <p class="section-label">Human methods</p>
+      <p class="section-label">Methods</p>
       <div class="method-grid">
-        ${methodCard("conventional")}
-        ${methodCard("sid")}
         ${methodCard("blink")}
+        ${methodCard("sid")}
+        ${methodCard("conventional")}
       </div>
 
-      <div class="benchmark-block">
+      ${researcher ? `<div class="benchmark-block">
         <p class="section-label">Software comparison</p>
         ${methodCard("automatic").replace('class="method-card"', 'class="method-card method-card--wide"')}
-      </div>
+      </div>` : ""}
 
       <aside class="study-note">
         <span class="study-note-icon" aria-hidden="true">i</span>
-        <span><strong>Status.</strong> Fields are synthetic, with injected asteroids of known strength. Finished tests are saved on this device. The automatic shift-and-stack method is not connected yet.</span>
+        <span><strong>About this study.</strong> The pictures are synthetic, with hidden asteroids. There is no right way to search; work however feels natural. Your results are saved on this device, and at the end you can download a file to send back.</span>
       </aside>
     </section>`;
   document.querySelector("#pid").addEventListener("input", (e) => setParticipant(e.target.value));
+  document.querySelector("#audioDev").addEventListener("change", (e) => setAudio(e.target.value));
+  const go = document.querySelector("#pidGo");
+  if (go) go.addEventListener("click", () => {
+    setParticipant(document.querySelector("#pid").value);
+    if (!getParticipant()) return;
+    const target = state.afterId || "#/";
+    state.afterId = null;
+    if (location.hash === target) route(); else location.hash = target;
+  });
 }
 
 function renderResults() {
@@ -185,7 +220,7 @@ function renderResults() {
     <tr>
       <td>${esc(r.timestamp.slice(0, 19).replace("T", " "))}</td>
       <td>${esc(r.participant || "—")}</td>
-      <td>${esc(METHODS[r.method] ? METHODS[r.method].title : r.method)}</td>
+      <td>${esc(METHODS[r.method] ? METHODS[r.method].title : r.method)} (${esc(r.method)})</td>
       <td>${esc(r.test)}</td>
       <td>${esc(r.found)} / ${esc(r.asteroids_present)}</td>
       <td>${esc(r.false_positives)}</td>
@@ -236,6 +271,9 @@ function renderWorkspace(slug, requestedTest = 1) {
     return;
   }
   const testIndex = Math.min(N_TESTS, Math.max(1, Number(requestedTest) || 1));
+  const doneSet = doneTests(slug);
+  // each test is taken once, or a participant could retake it after seeing how it went
+  if (!isResearcher() && doneSet.has(testIndex)) { renderDone(slug, testIndex); return; }
 
   teardown();
   state.markers = [];
@@ -253,13 +291,13 @@ function renderWorkspace(slug, requestedTest = 1) {
       <div class="workspace-head">
         <a class="back-link" href="#/" aria-label="Back to method selection">←</a>
         <div class="workspace-title">
-          <span class="workspace-kicker">Method ${method.number} · ${method.type}</span>
+          <span class="workspace-kicker">${method.type} method</span>
           <h1>${method.title}</h1>
         </div>
         <div class="timer-box" aria-label="Trial timer">
           <span>Time remaining</span>
           <strong id="timerDisplay">${formatTime(DEFAULT_SECONDS)}</strong>
-          <div class="timer-controls">
+          <div class="timer-controls"${isResearcher() ? "" : " hidden"}>
             <label for="timerMinutes">min</label>
             <input id="timerMinutes" type="number" min="1" max="30" step="1" value="2">
             <button id="timerToggle" type="button">Start</button>
@@ -280,7 +318,8 @@ function renderWorkspace(slug, requestedTest = 1) {
           ${Array.from({ length: N_TESTS }, (_, index) => {
             const number = index + 1;
             const current = number === testIndex;
-            return `<a class="test-button${current ? " is-active" : ""}"
+            const doneNow = doneSet.has(number);
+            return `<a class="test-button${current ? " is-active" : ""}${doneNow ? " is-done" : ""}"
                        href="#/method/${slug}/test/${number}"
                        ${current ? 'aria-current="page"' : ""}>
                       <span>${String(number).padStart(2, "0")}</span>
@@ -311,7 +350,7 @@ function renderWorkspace(slug, requestedTest = 1) {
           </div>
           <div class="field-footer">
             <span>${FIELD_PX}×${FIELD_PX} px · registered frames</span>
-            <span id="fieldHint">Stars are fixed — look for what moves</span>
+            <span id="fieldHint">Change frame: keys 1–4, or , and .</span>
           </div>
         </section>
 
@@ -320,9 +359,9 @@ function renderWorkspace(slug, requestedTest = 1) {
           <p>${method.description}</p>
           <div class="control-divider"></div>
           <ol class="instruction-list">
-            <li><b>1</b><span>Set the time limit, then press Start.</span></li>
-            <li><b>2</b><span>Step through the frames and click every candidate you find.</span></li>
-            <li><b>3</b><span>Click a mark again to remove it. Then view your results.</span></li>
+            <li><b>1</b><span>The clock starts on your first action. You have about two minutes.</span></li>
+            <li><b>2</b><span>Switch frames with keys 1–4 (or , and .) and mark every moving object you find.</span></li>
+            <li><b>3</b><span>Click a mark, on its own frame, to remove it. Press Finish test when you are done.</span></li>
           </ol>
           <div class="control-divider"></div>
           <div id="blinkBox" class="audio-box" hidden>
@@ -349,8 +388,8 @@ function renderWorkspace(slug, requestedTest = 1) {
       </div>
 
       <div class="workspace-actions">
-        <button class="secondary-button" id="noneDetected" type="button">None detected</button>
-        <button class="primary-button" id="viewResults" type="button">View results</button>
+        <button class="secondary-button" id="noneDetected" type="button">Nothing found</button>
+        <button class="primary-button" id="viewResults" type="button">${isResearcher() ? "View results" : "Finish test"}</button>
       </div>
     </section>`;
 
@@ -470,14 +509,7 @@ function bindWorkspace(slug, testIndex) {
     setDisplay();
   });
 
-  timerToggle.addEventListener("click", () => {
-    if (state.locked) return;
-    if (state.timer) {
-      clearInterval(state.timer);
-      state.timer = null;
-      timerToggle.textContent = "Resume";
-      return;
-    }
+  function runClock() {
     timerToggle.textContent = "Pause";
     state.timerStarted = true;
     state.timer = setInterval(() => {
@@ -490,7 +522,54 @@ function bindWorkspace(slug, testIndex) {
         finish("timer");
       }
     }, 1000);
+  }
+  // The clock starts on the participant's first real action, so every test gets
+  // the same time and nobody has to remember to press Start.
+  function beginTimer() {
+    if (state.locked || state.timer || state.timerStarted) return;
+    runClock();
+  }
+  state.beginTimer = beginTimer;
+
+  timerToggle.addEventListener("click", () => {
+    if (state.locked) return;
+    if (state.timer) {
+      clearInterval(state.timer);
+      state.timer = null;
+      timerToggle.textContent = "Resume";
+      return;
+    }
+    runClock();
   });
+
+  const grid = document.querySelector(".workspace-grid");
+  ["pointerdown", "keydown"].forEach((type) => grid.addEventListener(type, (e) => {
+    // the rail only navigates, and the audio engine's load time is not the participant's
+    if (e.target.closest(".test-rail") || e.target.closest("#audioStart")) return;
+    beginTimer();
+  }, true));
+
+  // Keys for changing frame, because reaching for the buttons costs seconds.
+  // Arrows already move the cursor in the listening methods, so those use 1-4
+  // and , . instead; the visual method has no cursor, so arrows work there too.
+  const onKey = (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || state.confirming) return;
+    if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+    const prev = frame === 1 ? N_FRAMES : frame - 1;
+    const next = frame === N_FRAMES ? 1 : frame + 1;
+    let to = null;
+    if (e.key >= "1" && e.key <= String(N_FRAMES)) to = Number(e.key);
+    else if (e.key === "," || e.key === "[") to = prev;
+    else if (e.key === "." || e.key === "]") to = next;
+    else if (!AUDIO_METHODS[slug] && e.key === "ArrowLeft") to = prev;
+    else if (!AUDIO_METHODS[slug] && e.key === "ArrowRight") to = next;
+    if (to === null) return;
+    e.preventDefault();
+    beginTimer();
+    stepFrame(to);
+  };
+  document.addEventListener("keydown", onKey);
+  state.keyHandler = onKey;
 
   // ---- scoring -----------------------------------------------------------
   async function finish(reason = "view_results") {
@@ -543,11 +622,35 @@ function bindWorkspace(slug, testIndex) {
       time_used_s: state.timerStarted ? state.limit - state.remaining : "",
       ended_by: reason,
       per_asteroid: asteroids.map((a) => `${a.id}:${a.snr_per_frame}:${a.tier}:${a.found ? 1 : 0}`).join("|"),
+      audio_device: getAudio(),
+      marks_json: JSON.stringify(state.markers.map((m) => ({
+        x: +(m.nx * FIELD_PX).toFixed(1), y: +(m.ny * FIELD_PX).toFixed(1), f: m.frame,
+        s: m.score === undefined ? null : +m.score.toFixed(2), v: m.verdict,
+      }))),
     });
 
-    truthPaths = asteroids;
-    redrawMarkers(overlayForFrame());
-    showResults(rec, asteroids, present, found, falsePositives, duplicates);
+    if (isResearcher()) {
+      truthPaths = asteroids;
+      redrawMarkers(overlayForFrame());
+      showResults(rec, asteroids, present, found, falsePositives, duplicates);
+    } else {
+      // Participants see no per-test answers: not the verdict colours, not the
+      // rings. They get everything together after the last test.
+      state.markers.forEach((m) => { delete m.verdict; });
+      redrawMarkers();
+      showRecorded();
+    }
+  }
+
+  function showRecorded() {
+    const box = document.querySelector("#resultsBox");
+    const next = nextTestFor(slug);
+    box.hidden = false;
+    box.innerHTML = `
+      <h3>Test recorded</h3>
+      <p class="results-meta">Your answers are shown after you finish all ${N_TESTS} tests. ${N_TESTS - doneTests(slug).size} to go.</p>
+      <a class="primary-button results-next" href="${next ? `#/method/${slug}/test/${next}` : `#/summary/${slug}`}">${next ? "Next test →" : "See your results →"}</a>`;
+    document.querySelector("#fieldHint").textContent = "Answer locked";
   }
 
   function overlayForFrame() {
@@ -697,6 +800,7 @@ function setupAudio(slug, testIndex, stage, redrawMarkers, getFrame, stepFrame) 
     startBtn.textContent = "Listening";
     stage.focus();
     loop();
+    if (state.beginTimer) state.beginTimer();
   });
 
   // throttle the heavy score the same way hunt.js does (90 ms)
@@ -879,10 +983,119 @@ function setupAudio(slug, testIndex, stage, redrawMarkers, getFrame, stepFrame) 
   drawCursor();
 }
 
+function renderDone(slug, testIndex) {
+  const method = METHODS[slug], next = nextTestFor(slug);
+  document.title = `${method.title} · Asteroid Detection Lab`;
+  app.innerHTML = `
+    <section class="workspace-view">
+      <div class="workspace-head">
+        <a class="back-link" href="#/" aria-label="Back to methods">←</a>
+        <div class="workspace-title"><span class="workspace-kicker">${method.type} method</span><h1>${method.title}</h1></div>
+      </div>
+      <div class="notice-card">
+        <h2>Test ${testIndex} is already done</h2>
+        <p>Each test is taken once. ${next ? "Carry on with the next one." : `You have finished all ${N_TESTS}.`}</p>
+        <a class="primary-button" href="${next ? `#/method/${slug}/test/${next}` : `#/summary/${slug}`}">${next ? "Go to the next test →" : "See your results →"}</a>
+      </div>
+    </section>`;
+}
+
+function animateCount(el, target, ms = 1400) {
+  if (!target || window.matchMedia("(prefers-reduced-motion: reduce)").matches) { el.textContent = target; return; }
+  const t0 = performance.now();
+  const id = setInterval(() => {
+    const t = Math.min(1, (performance.now() - t0) / ms);
+    el.textContent = Math.round(target * (1 - Math.pow(1 - t, 3)));
+    if (t >= 1) clearInterval(id);
+  }, 30);
+}
+
+function renderSummary(slug) {
+  const method = METHODS[slug];
+  if (!method) { location.hash = "#/"; return; }
+  const done = doneTests(slug);
+  const rows = [...done.values()].sort((a, b) => a.test - b.test);
+  const missing = Array.from({ length: N_TESTS }, (_, i) => i + 1).filter((t) => !done.has(t));
+  document.title = `${method.title} results · Asteroid Detection Lab`;
+
+  const head = `
+    <div class="workspace-head">
+      <a class="back-link" href="#/" aria-label="Back to methods">←</a>
+      <div class="workspace-title"><span class="workspace-kicker">Your results</span><h1>${method.title}</h1></div>
+    </div>`;
+
+  if (missing.length) {
+    app.innerHTML = `<section class="workspace-view">${head}
+      <div class="notice-card">
+        <h2>${rows.length} of ${N_TESTS} tests done</h2>
+        <p>Your results appear after all ${N_TESTS}. Still to do: ${missing.join(", ")}.</p>
+        <a class="primary-button" href="#/method/${slug}/test/${missing[0]}">Continue →</a>
+      </div></section>`;
+    return;
+  }
+
+  const sum = (k) => rows.reduce((a, r) => a + Number(r[k] || 0), 0);
+  const found = sum("found"), present = sum("asteroids_present"), fp = sum("false_positives");
+  const detail = rows.map((r) => {
+    const chips = (r.per_asteroid || "").split("|").filter(Boolean).map((p) => {
+      const [, snr, tier, f] = p.split(":");
+      return `<span class="chip ${f === "1" ? "is-found" : "is-missed"}">${esc(snr)}σ${TIER_LABEL[tier] ? ` · ${TIER_LABEL[tier]}` : ""} · ${f === "1" ? "found" : "missed"}</span>`;
+    }).join("");
+    return `<article class="detail-card">
+      <header><b>Test ${r.test}</b><span>found ${r.found} of ${r.asteroids_present}${Number(r.false_positives) ? ` · ${r.false_positives} false alarm${Number(r.false_positives) > 1 ? "s" : ""}` : ""}</span></header>
+      <div class="detail-chips">${chips || '<span class="results-meta">No asteroids in this field.</span>'}</div>
+    </article>`;
+  }).join("");
+
+  app.innerHTML = `<section class="workspace-view">${head}
+    <div class="tally">
+      <div class="tally-tile"><span>Asteroids discovered</span><b id="cntFound">0</b></div>
+      <div class="tally-tile"><span>Asteroids there</span><b id="cntPresent">0</b></div>
+      <div class="tally-tile"><span>False alarms</span><b id="cntFp">0</b></div>
+    </div>
+    <div class="results-actions">
+      <button class="primary-button" id="detailBtn" type="button">Detailed review</button>
+      <button class="secondary-button" id="dlBtn" type="button">Download my results</button>
+      <a class="secondary-button" href="#/">Back to methods</a>
+    </div>
+    <p class="results-meta">Please send the downloaded file to the person who gave you this link.</p>
+    <div id="detail" class="detail-grid" hidden>${detail}</div>
+  </section>`;
+
+  animateCount(document.querySelector("#cntFound"), found);
+  animateCount(document.querySelector("#cntPresent"), present);
+  animateCount(document.querySelector("#cntFp"), fp);
+  document.querySelector("#detailBtn").addEventListener("click", () => {
+    const d = document.querySelector("#detail");
+    d.hidden = !d.hidden;
+  });
+  document.querySelector("#dlBtn").addEventListener("click", () => {
+    const mine = loadResults().filter((r) => r.participant === getParticipant());
+    const blob = new Blob([buildCsv(mine)], { type: "text/csv" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `asteroid-study-${getParticipant()}-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+}
+
 function route() {
-  const match = location.hash.match(/^#\/method\/([a-z-]+)(?:\/test\/([1-8]))?$/);
+  const hash = location.hash;
+  if (hash === "#/researcher" || hash === "#/researcher-off") {
+    setResearcher(hash === "#/researcher");
+    location.hash = "#/";
+    return;
+  }
+  const match = hash.match(/^#\/method\/([a-z-]+)(?:\/test\/([1-8]))?$/);
+  const sum = hash.match(/^#\/summary\/([a-z-]+)$/);
   teardown();
-  if (location.hash === "#/results") renderResults();
+  if ((match || sum) && !getParticipant() && !isResearcher()) {
+    // every saved row needs an owner, so no ID means no tests
+    state.afterId = hash;
+    renderHome("Please enter a participant ID to begin.");
+  } else if (hash === "#/results") renderResults();
+  else if (sum) renderSummary(sum[1]);
   else if (match) renderWorkspace(match[1], match[2] || 1);
   else renderHome();
   app.focus({ preventScroll: true });
