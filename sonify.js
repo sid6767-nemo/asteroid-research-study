@@ -260,12 +260,13 @@
     return { score: best.score, conc: best.conc, speed: bestSp, angle: bestAn };
   };
 
-  /* Conventional sonification: brightness straight to pitch and loudness.
-   * No stacking, no velocity search, and deliberately NO detection gate —
+  /* Conventional sonification: brightness straight to pitch and loudness, of
+   * ONE frame at a time (the one on screen), so stepping frames changes the
+   * sound the way stepping through exposures would. No stacking, no velocity search, and deliberately NO detection gate —
    * that absence is the baseline's defining property, and the reason it can
    * sing at pure noise. */
-  Engine.prototype.plain = function (x, y) {
-    const k = 0;
+  Engine.prototype.plain = function (x, y, k) {
+    if (k === undefined) k = 0;        // frame to listen to, 0-based
     const i = Math.round(y) * this.W + Math.round(x);
     if (i < 0 || i >= this.STATIC.length) return { score: 0, conc: 0 };
     let sum = 0, n = 0;

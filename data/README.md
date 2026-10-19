@@ -152,7 +152,7 @@ zero. Anything lower than 0.35 would have produced false alarms. A floor of
 0.40 would remove that risk but also refuse two of the four borderline 5 sigma
 asteroids (0.37, 0.38).
 
-*Conventional score.* No gate exists, and none was found in the literature.
+*Conventional score.* (The conventional sound follows the frame on screen; this audit scored frame 1.) No gate exists, and none was found in the literature.
 Noise alone peaks at 0.9-1.25 in every field, so faint asteroids sit inside the
 noise:
 

@@ -118,6 +118,7 @@ function teardown() {
   if (state.raf) { cancelAnimationFrame(state.raf); state.raf = null; }
   if (state.audio) { state.audio.stop(); state.audio = null; }
   state.engine = null;
+  state.onFrame = null;
 }
 
 function methodCard(slug) {
@@ -384,6 +385,8 @@ function bindWorkspace(slug, testIndex) {
     if (bf) bf.textContent = `${frame} / ${N_FRAMES}`;
     // once answers are revealed, the rings follow the frame being viewed
     if (truthPaths) redrawMarkers(overlayForFrame());
+    // listening methods re-score for the new frame (conventional follows it)
+    if (state.onFrame) state.onFrame();
   };
   const stepFrame = (n) => { frame = n; showFrame(); };
 
@@ -597,7 +600,7 @@ function bindWorkspace(slug, testIndex) {
   redrawMarkers();
   setDisplay();
 
-  if (AUDIO_METHODS[slug]) setupAudio(slug, testIndex, stage, redrawMarkers);
+  if (AUDIO_METHODS[slug]) setupAudio(slug, testIndex, stage, redrawMarkers, () => frame);
   if (slug === "blink") setupBlink(() => frame, stepFrame);
 }
 
@@ -649,7 +652,7 @@ function setupBlink(getFrame, stepFrame) {
  * Sonification methods. The engine, the audio mapping and the FLOOR_MIN gate
  * are ported from asteroid-hunter/web/static/hunt.js; see sonify.js.
  */
-function setupAudio(slug, testIndex, stage, redrawMarkers) {
+function setupAudio(slug, testIndex, stage, redrawMarkers, getFrame) {
   const channel = AUDIO_METHODS[slug];
   const box = document.querySelector("#audioBox");
   const startBtn = document.querySelector("#audioStart");
@@ -686,15 +689,19 @@ function setupAudio(slug, testIndex, stage, redrawMarkers) {
 
   // throttle the heavy score the same way hunt.js does (90 ms)
   let needEval = true, lastEval = 0;
+  state.onFrame = () => { needEval = true; };
+
+  // one place that decides what the participant hears at the cursor
+  const scoreAt = (c) => channel === "roam"
+    ? state.engine.roam(c.x, c.y)
+    : state.engine.plain(c.x, c.y, getFrame() - 1);
   function loop() {
     state.raf = requestAnimationFrame(loop);
     const now = performance.now();
     if (state.engine && needEval && now - lastEval > 90) {
       needEval = false; lastEval = now;
       const c = state.cursor;
-      state.evalOut = channel === "roam"
-        ? state.engine.roam(c.x, c.y)
-        : state.engine.plain(c.x, c.y);
+      state.evalOut = scoreAt(c);
       scoreEl.textContent = state.evalOut.score.toFixed(2);
       if (channel === "roam") {
         const ok = state.evalOut.score >= Sonify.FLOOR_MIN;
@@ -741,9 +748,7 @@ function setupAudio(slug, testIndex, stage, redrawMarkers) {
     moveTo((e.clientX - r.left) / r.width * FIELD_PX,
            (e.clientY - r.top) / r.height * FIELD_PX);
     const c = state.cursor;
-    state.evalOut = channel === "roam"
-      ? state.engine.roam(c.x, c.y)
-      : state.engine.plain(c.x, c.y);
+    state.evalOut = scoreAt(c);
     scoreEl.textContent = state.evalOut.score.toFixed(2);
     tryMark();
   });
@@ -783,7 +788,7 @@ function setupAudio(slug, testIndex, stage, redrawMarkers) {
     hintEl.textContent = `Marked at score ${sc.toFixed(2)}.`;
     state.markers.push({
       nx: state.cursor.x / FIELD_PX, ny: state.cursor.y / FIELD_PX,
-      frame: 1, score: sc,
+      frame: getFrame(), score: sc,
     });
     redrawMarkers();
     drawCursor();
