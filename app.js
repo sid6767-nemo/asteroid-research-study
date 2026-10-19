@@ -882,7 +882,7 @@ function setupAudio(slug, testIndex, stage, redrawMarkers, getFrame, stepFrame) 
   box.hidden = false;
 
   const HUNT_HINT = confirms
-    ? `Move with the mouse or arrow keys and press space (or click) on something you hear. A press scoring below ${Sonify.FLOOR_MIN} is refused. A kept mark is then confirmed frame by frame.`
+    ? `Move with the mouse or arrow keys and press space (or click) on something you hear. A press scoring below ${Sonify.FLOOR_MIN} is refused. A kept mark is then followed through the other frames for you: you just click to confirm each one.`
     : "Move with the mouse or arrow keys. Press space to mark what you hear. This baseline applies no detection gate.";
   hintEl.textContent = HUNT_HINT;
 
@@ -972,7 +972,7 @@ function setupAudio(slug, testIndex, stage, redrawMarkers, getFrame, stepFrame) 
   }
 
   stage.addEventListener("mousemove", (e) => {
-    if (state.locked) return;
+    if (state.locked || state.confirming) return;   // the tracker owns the cursor while confirming
     const r = stage.getBoundingClientRect();
     moveTo((e.clientX - r.left) / r.width * FIELD_PX,
            (e.clientY - r.top) / r.height * FIELD_PX);
@@ -982,6 +982,7 @@ function setupAudio(slug, testIndex, stage, redrawMarkers, getFrame, stepFrame) 
   // (not the throttled value from up to 90 ms ago).
   stage.addEventListener("click", (e) => {
     if (state.locked || !state.engine) return;
+    if (state.confirming) { confirmHere(); return; }
     const r = stage.getBoundingClientRect();
     moveTo((e.clientX - r.left) / r.width * FIELD_PX,
            (e.clientY - r.top) / r.height * FIELD_PX);
@@ -1037,21 +1038,51 @@ function setupAudio(slug, testIndex, stage, redrawMarkers, getFrame, stepFrame) 
     redrawMarkers();
   }
 
+  /* Auto-tracking, as Asteroid Hunter does it. The participant says "that one"
+   * once; the app then finds where the signal really is and follows it, so
+   * confirming is just agreeing, frame after frame. */
+
+  // the strongest stacked score within a few pixels of the click
+  function refineStart(c) {
+    let best = { score: state.evalOut.score, x: c.x, y: c.y, ev: state.evalOut };
+    for (let dy = -4; dy <= 4; dy += 2) {
+      for (let dx = -4; dx <= 4; dx += 2) {
+        if (!dx && !dy) continue;
+        const ev = state.engine.roam(c.x + dx, c.y + dy);
+        if (ev.score > best.score) best = { score: ev.score, x: c.x + dx, y: c.y + dy, ev };
+      }
+    }
+    return best;
+  }
+
+  // the strongest single-frame signal near where the object should be in frame k
+  function trackedAt(k) {
+    const [px, py] = predicted(k), R = 8;
+    let best = { s: 0, x: px, y: py };
+    for (let dy = -R; dy <= R; dy += 1) {
+      for (let dx = -R; dx <= R; dx += 1) {
+        if (dx * dx + dy * dy > R * R) continue;
+        const s = state.engine.frameSignal(px + dx, py + dy, k);
+        if (s > best.s) best = { s, x: px + dx, y: py + dy };
+      }
+    }
+    return best.s > 0.15 ? [best.x, best.y] : [px, py];   // nothing stands out: trust the prediction
+  }
+
   function startConfirm() {
-    const c = state.cursor, ev = state.evalOut, ang = ev.angle * Math.PI / 180;
-    pending = { x: c.x, y: c.y, vx: ev.speed * Math.cos(ang), vy: ev.speed * Math.sin(ang),
-                score: ev.score, track: [[c.x, c.y]] };
+    const b = refineStart(state.cursor), ang = b.ev.angle * Math.PI / 180;
+    pending = { x: b.x, y: b.y, vx: b.ev.speed * Math.cos(ang), vy: b.ev.speed * Math.sin(ang),
+                score: b.score, track: [[b.x, b.y]] };
     state.confirming = true;
     confirmFrame = 1;
     stepFrame(2);
-    const [px, py] = predicted(1);
-    moveTo(px, py);
+    moveTo(...trackedAt(1));
     confirmHint();
   }
 
   function confirmHint() {
     hintEl.textContent =
-      `Confirming, frame ${confirmFrame + 1} of ${N_FRAMES}. The cursor is where it should be; nudge it onto the object and press space. Esc cancels.`;
+      `Frame ${confirmFrame + 1} of ${N_FRAMES}: the ring has followed it. Click (or press space) to confirm. Arrow keys nudge it if it looks off; Esc cancels.`;
   }
 
   function confirmHere() {
@@ -1059,8 +1090,7 @@ function setupAudio(slug, testIndex, stage, redrawMarkers, getFrame, stepFrame) 
     confirmFrame += 1;
     if (confirmFrame >= N_FRAMES) { saveCandidate(); return; }
     stepFrame(confirmFrame + 1);
-    const [px, py] = predicted(confirmFrame);
-    moveTo(px, py);
+    moveTo(...trackedAt(confirmFrame));
     confirmHint();
   }
 
