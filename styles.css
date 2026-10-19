@@ -1181,3 +1181,13 @@ a { color: inherit; }
 .tally-tile small { display: block; margin-top: 4px; color: #8894a8; font-size: .74rem; }
 
 .frame-controls button:disabled { opacity: .3; cursor: not-allowed; }
+
+/* the tracker's ring becomes the candidate's blue circle while it is followed */
+.audio-cursor.is-tracking {
+  width: 26px;
+  height: 26px;
+  margin: -13px 0 0 -13px;
+  border: 2px solid rgba(120, 190, 255, .95);
+  background: rgba(120, 190, 255, .12);
+}
+.audio-cursor.is-tracking::after { display: none; }

@@ -984,6 +984,9 @@ function setupAudio(slug, testIndex, stage, redrawMarkers, getFrame, stepFrame) 
     }
     el.style.left = `${(state.cursor.x / FIELD_PX) * 100}%`;
     el.style.top = `${(state.cursor.y / FIELD_PX) * 100}%`;
+    // While a candidate is being followed, the ring IS that candidate's blue
+    // circle on this frame, at the position the tracker found.
+    el.classList.toggle("is-tracking", !!state.confirming);
   }
 
   stage.addEventListener("mousemove", (e) => {
@@ -1092,6 +1095,7 @@ function setupAudio(slug, testIndex, stage, redrawMarkers, getFrame, stepFrame) 
     confirmFrame = 1;
     stepFrame(2);
     moveTo(...trackedAt(1));
+    drawCursor();
     confirmHint();
   }
 
