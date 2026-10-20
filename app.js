@@ -992,7 +992,7 @@ function setupAudio(slug, testIndex, stage, redrawMarkers, getFrame, stepFrame) 
 
   const HUNT_HINT = confirms
     ? `Move with the mouse or arrow keys and press space (or click) on something you hear. A press scoring below ${Sonify.FLOOR_MIN} is refused. A kept mark is then followed through the other frames for you: you just click to confirm each one.`
-    : "Listen on frame 1 and click (or press space) on what you hear. That opens frame 2: mark the same object there, then frame 3, then frame 4. Earlier frames stay open so you can fix a mark. No detection gate.";
+    : "Listen on frame 1 and click (or press space) on what you hear. That opens frame 2: find the same object there by ear and click right on it, then frame 3, then frame 4. A click that misses the object is not taken. Earlier frames stay open so you can fix a mark.";
   hintEl.textContent = HUNT_HINT;
 
   const pad = (n) => String(n).padStart(2, "0");
@@ -1186,9 +1186,51 @@ function setupAudio(slug, testIndex, stage, redrawMarkers, getFrame, stepFrame) 
     return best.s > 0.15 ? [best.x, best.y] : [px, py];   // nothing stands out: trust the prediction
   }
 
-  // Method C: one object, marked by hand on each frame in turn.
+  /* Method C: one object, marked by hand on each frame in turn. Frame 1 takes
+   * any click: spotting is ungated, as in conventional sonification. From
+   * frame 2 on, the click has to land on the object itself in that frame: a
+   * real signal right under the pointer, a short hop from the previous frame's
+   * mark. Otherwise nothing is placed and the frame stays where it is, so a
+   * frame can't be passed by tapping anywhere. The mark snaps onto the signal.
+   * Thresholds: the faintest planted asteroid (5 sigma) still reads >= 1.11
+   * within 3 px in every frame; blank sky reads 0.5 typically, 1.33 at the 99th
+   * percentile. Asteroids move 2.9-5.4 px per frame. */
+  const ON_OBJECT = 1.0, SNAP_PX = 4, HOP_PX = 12;
+
+  function onObject(c, k) {
+    let best = { s: 0, x: c[0], y: c[1] };
+    for (let dy = -SNAP_PX; dy <= SNAP_PX; dy++) {
+      for (let dx = -SNAP_PX; dx <= SNAP_PX; dx++) {
+        if (dx * dx + dy * dy > SNAP_PX * SNAP_PX) continue;
+        const s = state.engine.frameSignal(c[0] + dx, c[1] + dy, k);
+        if (s > best.s) best = { s, x: c[0] + dx, y: c[1] + dy };
+      }
+    }
+    return best;
+  }
+
+  function refuseBuild(msg) {
+    hintEl.textContent = msg;
+    hintEl.className = "audio-hint audio-hint--refused";
+    state.refused = (state.refused || 0) + 1;
+  }
+
   function placeBuildMark(sc) {
-    const f = getFrame(), c = [state.cursor.x, state.cursor.y];
+    const f = getFrame();
+    let c = [state.cursor.x, state.cursor.y];
+    if (state.building && f > 1) {
+      const prev = state.building.track[f - 2];
+      const hit = onObject(c, f - 1);
+      if (hit.s < ON_OBJECT) {
+        refuseBuild(`Not taken: nothing sounds there in frame ${f}. Listen near your frame ${f - 1} mark and click right on the object.`);
+        return;
+      }
+      if (Math.hypot(hit.x - prev[0], hit.y - prev[1]) > HOP_PX) {
+        refuseBuild(`Not taken: that is too far from your frame ${f - 1} mark. An asteroid only moves a few pixels between frames.`);
+        return;
+      }
+      c = [hit.x, hit.y];
+    }
     if (!state.building) {
       state.building = { track: [c], unlocked: 2, score: sc };
       stepFrame(2);
@@ -1211,7 +1253,7 @@ function setupAudio(slug, testIndex, stage, redrawMarkers, getFrame, stepFrame) 
     hintEl.className = "audio-hint";
     hintEl.textContent = f < b.unlocked
       ? `Frame ${f}: click to move this frame's mark. Frames 1-${b.unlocked} are open (keys 1-${b.unlocked}).`
-      : `Frame ${f} is now open. Find the same object here and click it. You can go back to fix earlier frames; Esc cancels.`;
+      : `Frame ${f} is now open. Find the same object here by ear and click right on it; it has moved a little from your frame ${f - 1} mark. You can go back to fix earlier frames; Esc cancels.`;
   }
 
   function saveBuild() {

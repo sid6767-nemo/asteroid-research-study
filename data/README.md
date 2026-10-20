@@ -182,6 +182,20 @@ fields a cosmic ray outranks a real one (conventional test 7: 4.4 vs 2.1).
 That is the baseline's defining weakness being measured, not a data error:
 weakening the artifacts would hide exactly what the controls exist to expose.
 
+*Following an object through frames 2-4.* Spotting on frame 1 stays ungated.
+From frame 2 on, a click counts only if it lands on the object in that frame:
+the strongest single-frame signal (`frameSignal`, the same per-frame ruler
+Method B confirms with) within 4 px of the pointer must reach 1.0, and that
+spot must lie within 12 px of the previous frame's mark. The mark snaps onto
+that spot; otherwise nothing is placed and the frame does not advance. Measured
+on the conventional fields: every planted asteroid of 5 sigma or more reads at
+least 1.11 within 3 px in every frame; blank sky reads 0.50 at the median, 0.89
+at the 90th percentile and 1.33 at the 99th; asteroids move 2.9-5.4 px per
+frame. The 3 sigma test-8 object fails it in three of its four frames, as
+expected. This blocks tapping anywhere to pass a frame, but noise or an
+artifact next to a wrong frame-1 mark can still be followed, so C's false
+alarms remain possible. Rejected clicks are counted in `refused_presses`.
+
 *Caveat.* The conventional engine here sonifies the frame minus the average of
 all frames, so stars are already silent. A rawer "directly from the image"
 baseline would be louder at every star. Decide which is intended before
