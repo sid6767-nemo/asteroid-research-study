@@ -336,8 +336,16 @@ function renderHome(notice) {
   document.querySelector("#vis").addEventListener("change", (e) => lsSet("adl.vis", e.target.checked ? "1" : "0"));
   document.querySelector("#hear").addEventListener("change", (e) => lsSet("adl.hear", e.target.checked ? "1" : "0"));
 
-  // Save info: Enter or the button. Gets a reserved number from the server.
-  document.querySelector("#infoForm").addEventListener("submit", async (e) => {
+  // Save info: Return/Enter or the button. The form has no text box, so the
+  // browser would not submit it on Return by itself; do it here. Space still
+  // picks a group or ticks a box, as it does on any button or checkbox.
+  const infoForm = document.querySelector("#infoForm");
+  infoForm.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || e.target.id === "saveInfo") return;
+    e.preventDefault();
+    infoForm.requestSubmit();
+  });
+  infoForm.addEventListener("submit", async (e) => {
     e.preventDefault();
     const msg = document.querySelector("#saveMsg"), btn = document.querySelector("#saveInfo");
     const g = getGroup();
@@ -1114,7 +1122,8 @@ function setupAudio(slug, testIndex, stage, redrawMarkers, getFrame, stepFrame) 
       case "ArrowRight": moveTo(c.x + step, c.y); break;
       case "ArrowUp":    moveTo(c.x, c.y - step); break;
       case "ArrowDown":  moveTo(c.x, c.y + step); break;
-      case " ": act(); break;
+      case " ":
+      case "Enter": act(); break;     // Return on a Mac is the same key
       case "Escape":
         if (state.confirming) cancelCandidate();
         else if (state.building) cancelBuild();
