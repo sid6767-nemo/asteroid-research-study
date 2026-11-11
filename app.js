@@ -40,6 +40,48 @@ const METHODS = {
   },
 };
 
+// "More info" guide for each method, written for a ten-year-old. Opening it
+// pauses the clock, so reading never costs anyone test time.
+const GUIDES = {
+  blink: `
+    <p><b>What you see.</b> Four photos of the same patch of night sky, taken a few minutes apart. Stars stay in the same place. An asteroid is a space rock that slowly moves, so it sits in a slightly different spot in each photo.</p>
+    <ol>
+      <li>Press <b>Play blink</b>. The photos flip one after another, like a flipbook.</li>
+      <li>Watch for a dot that jumps a little with every flip. Stars stay still; the jumper is an asteroid.</li>
+      <li>Click the jumping dot to put a blue circle on it. Click a circle again to remove it.</li>
+      <li>The slider makes the flipping slower or faster. You can also flip by hand with keys 1–4 or the arrow keys.</li>
+      <li>Some tests have no asteroids at all. That is on purpose! If nothing moves, press <b>Nothing found</b>.</li>
+      <li>You have two minutes. Press <b>Finish test</b> when you are done.</li>
+    </ol>
+    <p><b>Tip.</b> A real asteroid is in every photo and moves in a straight line. A speck that flashes in just one photo is not one.</p>
+    <p><b>Pausing.</b> While paused, the picture hides and clicks stop working, so nobody gets extra time to look.</p>`,
+  sid: `
+    <p><b>What you do.</b> You find asteroids with your ears instead of your eyes. Headphones help.</p>
+    <p><b>How the sound works.</b> Behind the scenes, the computer looks at all four photos at once. Where something moves like an asteroid, the sound gets higher and louder. Empty sky stays low and quiet.</p>
+    <ol>
+      <li>Press <b>Start listening</b>.</li>
+      <li>Move your mouse slowly over the sky (or use the arrow keys) and listen.</li>
+      <li>When the sound jumps up, click (or press space).</li>
+      <li>The app now follows that object through photos 2, 3 and 4 and puts a blue circle on it. Just click to say "yes" each time. Esc cancels.</li>
+      <li>If the sound was too weak, the app says <b>refused</b> and saves nothing. That is normal: keep listening.</li>
+      <li>Some tests have no asteroids. If you hear nothing, press <b>Nothing found</b>.</li>
+    </ol>
+    <p><b>Why can't I flip through the photos?</b> Flipping is Method A, which uses your eyes. Here we test only your ears, so you stay on photo 1 and the app moves for you.</p>
+    <p><b>Pausing.</b> While paused, the picture hides and the sound, the score and clicking all stop.</p>`,
+  conventional: `
+    <p><b>What you do.</b> You find asteroids with your ears. Headphones help.</p>
+    <p><b>How the sound works.</b> The sound tells you how bright the sky is right under your mouse, in the photo you are on. Brighter means higher and louder. Unlike Method B, it does not know what is moving, so dust and random speckles can sound loud too.</p>
+    <ol>
+      <li>Press <b>Start listening</b>.</li>
+      <li>Move your mouse slowly over photo 1 and listen for a high, loud spot. Click it (or press space).</li>
+      <li>Photo 2 opens. The asteroid has moved a tiny bit. Find it by sound and click right on it. A miss does not count, so try again nearby.</li>
+      <li>Do the same on photos 3 and 4. After photo 4 the asteroid is saved and you are back on photo 1 to hunt the next one. Esc cancels.</li>
+      <li>Some tests have no asteroids. If nothing sounds right, press <b>Nothing found</b>.</li>
+    </ol>
+    <p><b>Why do photos open one at a time?</b> If you could flip back and forth, you would see things jump with your eyes. That is Method A. Here we test your ears.</p>
+    <p><b>Pausing.</b> While paused, the picture hides and the sound, the score and clicking all stop.</p>`,
+};
+
 // Tests are no longer drawn in the browser. They are pre-generated PNGs from
 // tools/generate_fields.py, so every participant sees pixel-identical frames
 // and the ground truth is a file rather than a redrawn canvas.
@@ -446,6 +488,10 @@ function renderWorkspace(slug, requestedTest = 1) {
   state.timerStarted = false;
   state.confirming = false;
   state.building = null;
+  state.paused = false;
+  state.stopBlink = null;
+  state.onPause = null;
+  state.pauseClock = null;
 
   document.title = `${method.title} · Asteroid Detection Lab`;
   app.innerHTML = `
@@ -459,9 +505,9 @@ function renderWorkspace(slug, requestedTest = 1) {
         <div class="timer-box" aria-label="Trial timer">
           <span>Time remaining</span>
           <strong id="timerDisplay">${formatTime(DEFAULT_SECONDS)}</strong>
-          <div class="timer-controls"${isResearcher() ? "" : " hidden"}>
-            <label for="timerMinutes">min</label>
-            <input id="timerMinutes" type="number" min="1" max="30" step="1" value="2">
+          <div class="timer-controls">
+            <label for="timerMinutes"${isResearcher() ? "" : " hidden"}>min</label>
+            <input id="timerMinutes" type="number" min="1" max="30" step="1" value="2"${isResearcher() ? "" : " hidden"}>
             <button id="timerToggle" type="button">Start</button>
           </div>
         </div>
@@ -499,6 +545,13 @@ function renderWorkspace(slug, requestedTest = 1) {
                      ${i === 0 ? "" : 'aria-hidden="true"'}
                      src="data/fields/${slug}/test-${String(testIndex).padStart(2, "0")}/frame-${i + 1}.png">`).join("")}
               <div class="marker-layer" id="markerLayer"></div>
+              <div class="pause-cover" id="pauseCover" hidden>
+                <strong>Paused</strong>
+                <p>${AUDIO_METHODS[slug]
+                  ? "The clock, the sound, the score and marking are all stopped, and the picture is hidden while paused, so nobody gets extra time to search."
+                  : "The clock, the blinking and marking are all stopped, and the picture is hidden while paused, so nobody gets extra time to look."}</p>
+                <button type="button" class="audio-start" id="pauseResume">Resume</button>
+              </div>
             </div>
           </div>
           <div class="field-topbar">
@@ -517,6 +570,7 @@ function renderWorkspace(slug, requestedTest = 1) {
         </section>
 
         <aside class="control-panel">
+          ${GUIDES[slug] ? `<button type="button" class="info-button" id="infoOpen">More info for noobs</button>` : ""}
           <h2>Test instructions</h2>
           <p>${method.description}</p>
           <div class="control-divider"></div>
@@ -548,6 +602,14 @@ function renderWorkspace(slug, requestedTest = 1) {
           <p class="prototype-note">Fields are synthetic, with injected sources of known brightness. Difficulty is set by matched-filter significance, the same quantity the detection pipeline thresholds at 5σ.</p>
         </aside>
       </div>
+
+      ${GUIDES[slug] ? `
+      <dialog class="info-dialog" id="infoDialog" aria-labelledby="infoTitle">
+        <h2 id="infoTitle">${method.title}: how it works</h2>
+        ${GUIDES[slug]}
+        <p class="info-paused">The clock is paused while this is open.</p>
+        <button type="button" class="primary-button" id="infoClose">Got it</button>
+      </dialog>` : ""}
 
       <div class="workspace-actions">
         <button class="secondary-button" id="noneDetected" type="button">Nothing found</button>
@@ -606,6 +668,7 @@ function bindWorkspace(slug, testIndex) {
   const frameBtns = [document.querySelector("#previousFrame"), document.querySelector("#nextFrame")];
   const openCount = () => {
     if (state.locked) return N_FRAMES;
+    if (state.paused) return 1;
     if (slug === "sid") return 1;
     if (slug === "conventional") return state.building ? state.building.unlocked : 1;
     return N_FRAMES;
@@ -614,7 +677,7 @@ function bindWorkspace(slug, testIndex) {
     const one = openCount() <= 1;
     frameBtns.forEach((b) => {
       b.disabled = one;
-      b.title = one ? (slug === "sid" ? "Method B moves through the frames for you" : "Mark an object to open the next frame") : "";
+      b.title = one ? (state.paused ? "Paused" : slug === "sid" ? "Method B moves through the frames for you" : "Mark an object to open the next frame") : "";
     });
   }
   state.refreshFrameButtons = refreshFrameButtons;
@@ -690,7 +753,7 @@ function bindWorkspace(slug, testIndex) {
   // the surrounding panel would offset every mark by the letterbox gap and
   // quietly score the study wrong.
   stage.addEventListener("click", (e) => {
-    if (state.locked) return;
+    if (state.locked || state.paused) return;
     // listening methods mark through their own gated path (see setupAudio);
     // letting a click through here would bypass the detection floor
     if (AUDIO_METHODS[slug]) return;
@@ -716,6 +779,7 @@ function bindWorkspace(slug, testIndex) {
   });
 
   function runClock() {
+    setPaused(false);
     timerToggle.textContent = "Pause";
     state.timerStarted = true;
     state.timer = setInterval(() => {
@@ -737,21 +801,62 @@ function bindWorkspace(slug, testIndex) {
   }
   state.beginTimer = beginTimer;
 
+  /* Pausing stops the clock, and with it everything that could still find an
+   * asteroid: the blinking, the picture (Method A), the sound and the score
+   * (B and C), frame changes and marking. Otherwise a pause is free search time. */
+  const pauseCover = document.querySelector("#pauseCover");
+  function setPaused(on) {
+    state.paused = on;
+    pauseCover.hidden = !on;
+    stage.classList.toggle("is-paused", on);
+    if (on && state.stopBlink) state.stopBlink();
+    document.querySelectorAll("#blinkToggle, #blinkInterval, #audioStart")
+      .forEach((el) => { if (el.id !== "audioStart" || !state.audio) el.disabled = on; });
+    if (state.onPause) state.onPause(on);
+    refreshFrameButtons();
+  }
+  function pauseClock() {
+    if (!state.timer) return;
+    clearInterval(state.timer);
+    state.timer = null;
+    timerToggle.textContent = "Resume";
+    setPaused(true);
+  }
+  state.pauseClock = pauseClock;
+
   timerToggle.addEventListener("click", () => {
     if (state.locked) return;
-    if (state.timer) {
-      clearInterval(state.timer);
-      state.timer = null;
-      timerToggle.textContent = "Resume";
-      return;
-    }
+    if (state.timer) { pauseClock(); return; }
     runClock();
   });
+  document.querySelector("#pauseResume").addEventListener("click", (e) => {
+    e.stopPropagation();          // the cover sits in the field: don't let this click mark it
+    if (!state.locked && !state.timer) runClock();
+  });
+
+  // The guide pauses the clock while it is open and resumes it on close.
+  const infoDialog = document.querySelector("#infoDialog");
+  if (infoDialog) {
+    let resumeAfter = false;
+    document.querySelector("#infoOpen").addEventListener("click", () => {
+      resumeAfter = !!state.timer;
+      pauseClock();
+      infoDialog.showModal();
+    });
+    // resume from the button directly as well as on "close" (Esc), since some
+    // browsers deliver the close event late or not at all; the flag stops a double start
+    const afterInfo = () => {
+      if (resumeAfter && !state.locked && !state.timer) runClock();
+      resumeAfter = false;
+    };
+    document.querySelector("#infoClose").addEventListener("click", () => { infoDialog.close(); afterInfo(); });
+    infoDialog.addEventListener("close", afterInfo);
+  }
 
   const grid = document.querySelector(".workspace-grid");
   ["pointerdown", "keydown"].forEach((type) => grid.addEventListener(type, (e) => {
     // the rail only navigates, and the audio engine's load time is not the participant's
-    if (e.target.closest(".test-rail") || e.target.closest("#audioStart")) return;
+    if (e.target.closest(".test-rail") || e.target.closest("#audioStart") || e.target.closest("#infoOpen")) return;
     beginTimer();
   }, true));
 
@@ -784,6 +889,7 @@ function bindWorkspace(slug, testIndex) {
     state.locked = true;
     state.building = null;
     if (state.timer) { clearInterval(state.timer); state.timer = null; }
+    setPaused(false);
     timerToggle.disabled = true;
     timerMinutes.disabled = true;
 
@@ -965,7 +1071,8 @@ function setupBlink(getFrame, stepFrame) {
     toggle.textContent = "Pause blink";
   };
 
-  toggle.addEventListener("click", () => (timer ? stop() : start()));
+  state.stopBlink = stop;
+  toggle.addEventListener("click", () => { if (!state.paused) (timer ? stop() : start()); });
   slider.addEventListener("input", () => {
     showRate();
     if (timer) start();            // restart so the new rate takes effect now
@@ -1042,6 +1149,10 @@ function setupAudio(slug, testIndex, stage, redrawMarkers, getFrame, stepFrame) 
   function loop() {
     state.raf = requestAnimationFrame(loop);
     const now = performance.now();
+    if (state.paused) {
+      if (state.audio) state.audio.update(0, 0);
+      return;
+    }
     if (state.engine && needEval && now - lastEval > 90) {
       needEval = false; lastEval = now;
       const c = state.cursor;
@@ -1083,8 +1194,17 @@ function setupAudio(slug, testIndex, stage, redrawMarkers, getFrame, stepFrame) 
     el.classList.toggle("is-tracking", !!state.confirming);
   }
 
+  state.onPause = (on) => {
+    needEval = true;
+    if (on) {
+      scoreEl.textContent = "—";
+      gateEl.textContent = "paused";
+      gateEl.className = "";
+    }
+  };
+
   stage.addEventListener("mousemove", (e) => {
-    if (state.locked || state.confirming) return;   // the tracker owns the cursor while confirming
+    if (state.locked || state.confirming || state.paused) return;   // the tracker owns the cursor while confirming
     const r = stage.getBoundingClientRect();
     moveTo((e.clientX - r.left) / r.width * FIELD_PX,
            (e.clientY - r.top) / r.height * FIELD_PX);
@@ -1093,7 +1213,7 @@ function setupAudio(slug, testIndex, stage, redrawMarkers, getFrame, stepFrame) 
   // A click does exactly what space would, scored at the pointer right now
   // (not the throttled value from up to 90 ms ago).
   stage.addEventListener("click", (e) => {
-    if (state.locked || !state.engine) return;
+    if (state.locked || state.paused || !state.engine) return;
     if (state.confirming) { confirmHere(); return; }
     const r = stage.getBoundingClientRect();
     moveTo((e.clientX - r.left) / r.width * FIELD_PX,
@@ -1105,7 +1225,7 @@ function setupAudio(slug, testIndex, stage, redrawMarkers, getFrame, stepFrame) 
 
   stage.tabIndex = 0;
   stage.addEventListener("keydown", (e) => {
-    if (state.locked) return;
+    if (state.locked || state.paused) return;
     const step = e.shiftKey ? 8 : 2;
     const c = state.cursor;
     let handled = true;
@@ -1135,7 +1255,7 @@ function setupAudio(slug, testIndex, stage, redrawMarkers, getFrame, stepFrame) 
    * pipeline does not record it. The conventional baseline has no such gate,
    * which is exactly the property under comparison. */
   function tryMark() {
-    if (state.locked || !state.engine) return;
+    if (state.locked || state.paused || !state.engine) return;
     const sc = state.evalOut.score;
     if (channel === "roam" && sc < Sonify.FLOOR_MIN) {
       hintEl.textContent =
