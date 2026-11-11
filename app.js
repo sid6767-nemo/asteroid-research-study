@@ -48,38 +48,37 @@ const GUIDES = {
     <ol>
       <li>Press <b>Play blink</b>. The photos flip one after another, like a flipbook.</li>
       <li>Watch for a dot that jumps a little with every flip. Stars stay still; the jumper is an asteroid.</li>
-      <li>Click the jumping dot to put a blue circle on it. Click a circle again to remove it.</li>
-      <li>The slider makes the flipping slower or faster. You can also flip by hand with keys 1–4 or the arrow keys.</li>
+      <li>Click the jumping dot to put a blue circle on it. <b>Put a circle on it in every photo: press Pause blink, then go through photos 1–4 with keys 1–4 or the arrow keys.</b> Click a circle to remove it.</li>
+      <li>The slider makes the flipping slower or faster.</li>
       <li>Some tests have no asteroids at all. That is on purpose! If nothing moves, press <b>Nothing found</b>.</li>
       <li>You have two minutes. Press <b>Finish test</b> when you are done.</li>
     </ol>
     <p><b>Tip.</b> A real asteroid is in every photo and moves in a straight line. A speck that flashes in just one photo is not one.</p>
     <p><b>Pausing.</b> While paused, the picture hides and clicks stop working, so nobody gets extra time to look.</p>`,
   sid: `
-    <p><b>What you do.</b> You find asteroids with your ears instead of your eyes. Headphones help.</p>
-    <p><b>How the sound works.</b> Behind the scenes, the computer looks at all four photos at once. Where something moves like an asteroid, the sound gets higher and louder. Empty sky stays low and quiet.</p>
+    <p><b>What you do.</b> You find asteroids with your ears. Headphones help.</p>
+    <p><b>How the sound works.</b> The computer looks at all four photos at once. Where something moves like an asteroid, the sound gets higher and louder.</p>
     <ol>
       <li>Press <b>Start listening</b>.</li>
-      <li>Move your mouse slowly over the sky (or use the arrow keys) and listen.</li>
-      <li>When the sound jumps up, click (or press space).</li>
-      <li>The app now follows that object through photos 2, 3 and 4 and puts a blue circle on it. Just click to say "yes" each time. Esc cancels.</li>
-      <li>If the sound was too weak, the app says <b>refused</b> and saves nothing. That is normal: keep listening.</li>
-      <li>Some tests have no asteroids. If you hear nothing, press <b>Nothing found</b>.</li>
+      <li>Move your mouse slowly over the sky and listen.</li>
+      <li>When the sound jumps up, click (or press space). If it was too weak, the app says <b>refused</b> and saves nothing.</li>
     </ol>
-    <p><b>Why can't I flip through the photos?</b> Flipping is Method A, which uses your eyes. Here we test only your ears, so you stay on photo 1 and the app moves for you.</p>
-    <p><b>Pausing.</b> While paused, the picture hides and the sound, the score and clicking all stop.</p>`,
+    <p><b>Auto-tracking, photo by photo.</b> After your click, the app works out where the asteroid should be next. It jumps to photo 2 and puts a blue circle there: click to say "yes". Then photo 3, then photo 4. After photo 4 the asteroid is saved and you are back on photo 1. Esc cancels.</p>
+    <p><b>Why can't I flip the photos?</b> Flipping is Method A, which uses your eyes. Here we test only your ears, so the app moves for you.</p>
+    <p><b>Where did the other circles go?</b> On photo 1 you only see each asteroid's photo-1 circle. Its circles on photos 2–4 are still saved; you just can't open those photos.</p>
+    <p>No asteroids? Press <b>Nothing found</b>. Pausing hides the picture and stops the sound, the score and clicking.</p>`,
   conventional: `
     <p><b>What you do.</b> You find asteroids with your ears. Headphones help.</p>
-    <p><b>How the sound works.</b> The sound tells you how bright the sky is right under your mouse, in the photo you are on. Brighter means higher and louder. Unlike Method B, it does not know what is moving, so dust and random speckles can sound loud too.</p>
+    <p><b>How the sound works.</b> The sound tells you how bright the sky is right under your mouse, in the photo you are on. Brighter means higher and louder. It does not know what is moving, so dust and speckles can sound loud too.</p>
     <ol>
       <li>Press <b>Start listening</b>.</li>
-      <li>Move your mouse slowly over photo 1 and listen for a high, loud spot. Click it (or press space).</li>
-      <li>Photo 2 opens. The asteroid has moved a tiny bit. Find it by sound and click right on it. A miss does not count, so try again nearby.</li>
-      <li>Do the same on photos 3 and 4. After photo 4 the asteroid is saved and you are back on photo 1 to hunt the next one. Esc cancels.</li>
-      <li>Some tests have no asteroids. If nothing sounds right, press <b>Nothing found</b>.</li>
+      <li>On photo 1, listen for a high, loud spot and click it (or press space).</li>
+      <li>Photo 2 opens. The asteroid has moved a tiny bit. Find it by sound and click right on it. A miss does not count.</li>
+      <li>Same on photos 3 and 4. Then the asteroid is saved and you are back on photo 1. Esc cancels.</li>
     </ol>
-    <p><b>Why do photos open one at a time?</b> If you could flip back and forth, you would see things jump with your eyes. That is Method A. Here we test your ears.</p>
-    <p><b>Pausing.</b> While paused, the picture hides and the sound, the score and clicking all stop.</p>`,
+    <p><b>Why do photos open one at a time?</b> Flipping back and forth would let your eyes see things jump. That is Method A. Here we test your ears.</p>
+    <p><b>Where did the other circles go?</b> On photo 1 you only see each asteroid's photo-1 circle. Its circles on photos 2–4 are still saved; those photos just lock again until you start the next asteroid.</p>
+    <p>No asteroids? Press <b>Nothing found</b>. Pausing hides the picture and stops the sound, the score and clicking.</p>`,
 };
 
 // Tests are no longer drawn in the browser. They are pre-generated PNGs from
