@@ -94,13 +94,13 @@ const DEFAULT_SECONDS = 120;
 // so a miss on one is read as the method's limit rather than as an error.
 const TIER_LABEL = { borderline: "borderline", below_noise: "below noise" };
 
-// Results live in this browser's localStorage: no server, nothing leaves the
-// device, and a participant ID (not a name) is the only identifier stored.
+// Results are kept in this browser's localStorage and also sent to the private
+// database (see flushSync). Each person has an assigned ID; a name is required.
 // localStorage can be wiped by clearing site data, so export the CSV often.
 const STORE_KEY = "adl.results.v1";
 const PID_KEY = "adl.participant";
 // Who is taking the test: a group plus a number, giving IDs like "astronomer3".
-// No names are ever stored. The group is a single choice; vision and hearing are
+// A name is required (first name only is fine) and never shown publicly. The group is a single choice; vision and hearing are
 // separate ticks because someone can be an astronomer and also blind.
 const GROUPS = [
   { slug: "participant", label: "Participant" },
@@ -120,16 +120,28 @@ const groupLabelOf = (g) => (GROUPS.find((x) => x.slug === g) || {}).label || ""
 
 // Hand the laptop to the next person: forget who this was, keep their results
 // (and any results still waiting to be sent), and start a clean screen.
-const IDENTITY_KEYS = ["adl.pid", "adl.group", "adl.pnum", "adl.vis", "adl.hear", "adl.audio"];
+const IDENTITY_KEYS = ["adl.name", "adl.pid", "adl.group", "adl.pnum", "adl.vis", "adl.hear", "adl.audio"];
 function nextPerson() {
+  leavingOnPurpose = true;
   IDENTITY_KEYS.forEach((k) => { try { localStorage.removeItem(k); } catch (e) {} });
   location.hash = "#/";
   location.reload();
 }
+// A random code for this browser, so the same person doing the study again can
+// be spotted. It is NOT cleared by "Next person". It says nothing about who you
+// are, and private browsing or another device gets a new one.
+function getBrowserId() {
+  let id = lsGet("adl.browser");
+  if (!id) {
+    id = window.crypto && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    lsSet("adl.browser", id);
+  }
+  return id;
+}
 const loadResults = () => { try { return JSON.parse(localStorage.getItem(STORE_KEY) || "[]"); } catch (e) { return []; } };
 function saveResult(row) {
   const all = loadResults();
-  all.push(row);
+  all.push({ ...row, name: lsGet("adl.name"), browser_id: getBrowserId() });
   try { localStorage.setItem(STORE_KEY, JSON.stringify(all)); } catch (e) {}
   // Researcher mode is for your own testing, so those runs are never sent.
   if (!isResearcher()) {
@@ -278,6 +290,7 @@ function renderHome(notice) {
   const researcher = isResearcher();
   const pid = getParticipant();
   const done = pid ? HUMAN_METHODS.filter((sl) => doneTests(sl).size === N_TESTS) : [];
+  const allDone = pid && pendingMethods().length === 0;
 
   const savedCard = `
       <div class="pid-box pid-box--saved">
@@ -292,9 +305,11 @@ function renderHome(notice) {
             `<span class="chip ${done.includes(sl) ? "is-found" : "is-missed"}">${METHODS[sl].title} ${done.includes(sl) ? "✓" : "–"}</span>`).join("")}</div>
         </div>
         <div class="pid-row">
-          ${done.length === HUMAN_METHODS.length
-            ? '<span class="results-meta">All three done, thank you.</span><a class="primary-button" href="#/database">View the database</a>'
-            : '<span class="results-meta">Choose a method below.</span>'}
+          ${allDone
+            ? '<span class="results-meta">All done, thank you.</span><a class="primary-button" href="#/database">View the database</a>'
+            : done.length
+              ? `<span class="results-meta"><b>Not finished yet.</b> Your answers count once you do the rest.</span><a class="primary-button" href="${nextHref()}">Continue →</a>`
+              : '<span class="results-meta">Choose a method below.</span>'}
           <button type="button" class="secondary-button next-person">Next person →</button>
           ${researcher ? '<a href="#/results">Saved results →</a>' : ""}
         </div>
@@ -307,6 +322,11 @@ function renderHome(notice) {
           <div class="seg" role="radiogroup" aria-label="Who is taking the test">
             ${GROUPS.map((g) => `<button type="button" role="radio" class="seg-btn${getGroup() === g.slug ? " is-on" : ""}" aria-checked="${getGroup() === g.slug}" data-group="${g.slug}">${g.label}</button>`).join("")}
           </div>
+        </div>
+        <div class="pid-row">
+          <label class="pid-label" for="pname">Name</label>
+          <input type="text" id="pname" maxlength="60" autocomplete="name" required value="${esc(lsGet("adl.name"))}">
+          <span class="results-meta">Required. Only the researcher sees it. A first name is enough.</span>
         </div>
         <div class="pid-row">
           <label class="pid-label" for="audioDev">Listening with</label>
@@ -335,7 +355,7 @@ function renderHome(notice) {
         <p class="hero-note">You will try a few ways of finding faint moving asteroids in telescope images. Each method has eight short tests of about two minutes. Your answers appear after you finish all eight.</p>
       </div>
 
-      <p class="ask-line">Please try <b>all three methods</b> (A, B and C), in any order. The comparison is only accurate when the same people try each one. Short on time? Even one method helps.</p>
+      <p class="ask-line">Please try <b>all three methods</b> (A, B and C), in any order. The comparison is only accurate when the same people try each one. Your results only count if you finish all three (or all the ones you can use, if you ticked low vision or hearing difficulty).</p>
 
       ${researcher ? '<p class="researcher-badge">Researcher mode is on: answers show after every test and Method D is listed. Runs here are never sent. <a href="#/researcher-off">Turn off</a></p>' : ""}
       ${notice ? `<p class="notice-line">${esc(notice)}</p>` : ""}
@@ -356,7 +376,7 @@ function renderHome(notice) {
 
       <aside class="study-note">
         <span class="study-note-icon" aria-hidden="true">i</span>
-        <span><strong>About this study.</strong> The pictures are synthetic, with hidden asteroids. There is no right way to search; work however feels natural. When you finish a test, your group and answers are sent to the researcher under an assigned number. No name or other personal details are collected. Scores are shown to everyone by that number only in the read-only results page below, and you can download your own copy at the end.</span>
+        <span><strong>About this study.</strong> The pictures are synthetic, with hidden asteroids. There is no right way to search; work however feels natural. When you finish a test, your group and answers are sent to the researcher under an assigned number, with a random code for this browser so repeat tries can be spotted. Please enter a name (a first name is enough); only the researcher sees it. Scores are shown to everyone by that number only in the read-only results page below, and you can download your own copy at the end.</span>
       </aside>
       <p class="db-link"><a href="#/database">View database →</a></p>
     </section>`;
@@ -373,6 +393,7 @@ function renderHome(notice) {
     });
     document.querySelector("#saveMsg").textContent = "";
   }));
+  document.querySelector("#pname").addEventListener("input", (e) => lsSet("adl.name", e.target.value.trim()));
   document.querySelector("#audioDev").addEventListener("change", (e) => setAudio(e.target.value));
   document.querySelector("#vis").addEventListener("change", (e) => lsSet("adl.vis", e.target.checked ? "1" : "0"));
   document.querySelector("#hear").addEventListener("change", (e) => lsSet("adl.hear", e.target.checked ? "1" : "0"));
@@ -383,6 +404,13 @@ function renderHome(notice) {
     const msg = document.querySelector("#saveMsg"), btn = document.querySelector("#saveInfo");
     const g = getGroup();
     if (!g) { msg.textContent = "Choose who you are first."; return; }
+    const nameBox = document.querySelector("#pname");
+    if (!isResearcher() && !nameBox.value.trim()) {
+      msg.textContent = "Please enter your name (a first name is enough).";
+      nameBox.focus();
+      return;
+    }
+    lsSet("adl.name", nameBox.value.trim());
     btn.disabled = true;
     btn.textContent = "Saving…";
     msg.textContent = "";
@@ -1473,29 +1501,47 @@ function animateCount(el, target, ms = 1400) {
 
 const HUMAN_METHODS = ["blink", "sid", "conventional"];
 
-// Which of the three methods this participant has finished, and what to do next.
+// The methods this person is asked to do. Nobody is asked for one they can't use:
+// low vision skips the visual one, hearing difficulty skips the two sound ones.
+function requiredMethods() {
+  const vis = lsGet("adl.vis") === "1", hear = lsGet("adl.hear") === "1";
+  const need = HUMAN_METHODS.filter((sl) => (sl === "blink" ? !vis : !hear));
+  return need.length ? need : HUMAN_METHODS;
+}
+const pendingMethods = () => requiredMethods().filter((sl) => doneTests(sl).size < N_TESTS);
+// Started, but not finished everything.
+const partway = () => !isResearcher() && !!getParticipant() && pendingMethods().length > 0
+  && HUMAN_METHODS.some((sl) => doneTests(sl).size > 0);
+const nextHref = () => { const sl = pendingMethods()[0]; return `#/method/${sl}/test/${nextTestFor(sl) || 1}`; };
+
+// The browser asks "leave this page?" if someone tries to close it partway.
+let leavingOnPurpose = false;
+window.addEventListener("beforeunload", (e) => {
+  if (!leavingOnPurpose && partway()) { e.preventDefault(); e.returnValue = ""; }
+});
+
+// Which methods this participant has finished, and what to do next.
 function methodsNudge() {
   const finished = HUMAN_METHODS.filter((sl) => doneTests(sl).size === N_TESTS);
-  const todo = HUMAN_METHODS.filter((sl) => !finished.includes(sl));
-  const chips = HUMAN_METHODS.map((sl) =>
+  const todo = pendingMethods();
+  const chips = requiredMethods().map((sl) =>
     `<span class="chip ${finished.includes(sl) ? "is-found" : "is-missed"}">${METHODS[sl].title} ${finished.includes(sl) ? "✓" : "–"}</span>`).join("");
-  const next = todo.length ? (nextTestFor(todo[0]) || 1) : null;
   return `<div class="notice-card notice-card--wide">
-    <h2>Methods you have finished</h2>
+    <h2>${todo.length ? "You're not done yet" : "All done"}</h2>
     <div class="detail-chips" style="justify-content:center;margin-bottom:12px">${chips}</div>
     ${todo.length
-      ? `<p>For the most accurate comparison, please try all three methods.</p>
-         <a class="primary-button" href="#/method/${todo[0]}/test/${next}">Try ${METHODS[todo[0]].title} →</a>`
-      : `<p>Thank you. You have done all three methods.</p>
+      ? `<p><b>Now do ${METHODS[todo[0]].title}. Your answers only count in the study once you finish ${todo.length === 1 ? "this last one" : "these too"}.</b><br>It's for a good cause. Your scores appear at the end.</p>
+         <a class="primary-button" href="${nextHref()}">Do ${METHODS[todo[0]].title} now →</a>`
+      : `<p>Thank you. You have done every method we asked for.</p>
          <a class="primary-button" href="#/database">View the database</a>
          <button type="button" class="secondary-button next-person">Next person →</button>`}
   </div>`;
 }
 
-// The read-only results page. Locked until the participant has finished a whole
-// method, so seeing "best method so far" cannot influence their own answers.
+// The read-only results page. Locked until the participant has finished all three
+// methods, so seeing "best method so far" cannot influence their own answers.
 function unlockedDatabase() {
-  return isResearcher() || HUMAN_METHODS.some((sl) => doneTests(sl).size === N_TESTS);
+  return isResearcher() || pendingMethods().length === 0;
 }
 
 async function renderDatabase() {
@@ -1507,8 +1553,8 @@ async function renderDatabase() {
     </div>`;
   if (!unlockedDatabase()) {
     app.innerHTML = `<section class="workspace-view">${head}
-      <div class="notice-card"><h2>Available after your first method</h2>
-        <p>Finish all eight tests of one method and this page opens. It stays closed until then so seeing other people's scores cannot change how you search.</p>
+      <div class="notice-card"><h2>Available when you finish</h2>
+        <p>Finish all your methods and this page opens. It stays closed until then so seeing other people's scores cannot change how you search.</p>
         <a class="primary-button" href="#/">Back to the methods</a></div></section>`;
     return;
   }
@@ -1547,7 +1593,7 @@ async function renderDatabase() {
       <b>${pct(m.detection_rate)}</b>
       <small>asteroids found</small>
       <small>${m.false_alarms_per_test == null ? "—" : m.false_alarms_per_test.toFixed(2)} false alarms per test</small>
-      <small>${m.people_complete} finished · ${m.people_started} started</small>
+      <small>${m.people_complete} counted · ${m.people_started} started</small>
     </div>`).join("");
 
   const bestLine = data.best.highest_detection
@@ -1557,7 +1603,7 @@ async function renderDatabase() {
 
   const rows = data.people.map((p) => `
     <tr>
-      <td>${esc(p.participant)}</td>
+      <td>${esc(p.participant)}${p.counted ? "" : p.repeat ? " (repeat, not counted)" : " (not finished, not counted)"}</td>
       <td>${esc(groupLabel(p.group))}</td>
       <td>${esc(label(p.method))}</td>
       <td>${p.tests_done} / ${N_TESTS}</td>
@@ -1568,7 +1614,7 @@ async function renderDatabase() {
     </tr>`).join("");
 
   app.innerHTML = `<section class="workspace-view">${head}
-    <p class="results-meta">Updates as people finish. Shown by ID only, no names, and nobody can change it from here. The comparison counts only people who finished all ${N_TESTS} tests of a method.</p>
+    <p class="results-meta">Updates as people finish. Shown by ID only, no names, and nobody can change it from here. The comparison counts only people who finished every method they can use, and only their first try.</p>
     <div class="tally">${cards}</div>
     <div class="notice-card notice-card--wide">
       <h2>Best method so far</h2>
@@ -1607,6 +1653,22 @@ function renderSummary(slug) {
         <p>Your results appear after all ${N_TESTS}. Still to do: ${missing.join(", ")}.</p>
         <a class="primary-button" href="#/method/${slug}/test/${missing[0]}">Continue →</a>
       </div></section>`;
+    return;
+  }
+
+  // Scores would help with the next method (same pictures), so they wait.
+  if (!isResearcher() && pendingMethods().length) {
+    app.innerHTML = `<section class="workspace-view">${head}
+      ${methodsNudge()}
+      <p class="results-meta" id="syncStatus">Saving your answers…</p>
+      <button class="secondary-button" id="dlBtn" type="button" hidden>Download my results</button>
+    </section>`;
+    const st = document.querySelector("#syncStatus"), dl = document.querySelector("#dlBtn");
+    dl.addEventListener("click", downloadMine);
+    flushSync().then((ok) => {
+      st.textContent = ok ? "Your answers so far are saved." : "Your answers could not be sent yet. Please download them and send the file to the person who gave you this link.";
+      dl.hidden = ok;
+    });
     return;
   }
 
@@ -1652,15 +1714,17 @@ function renderSummary(slug) {
     const d = document.querySelector("#detail");
     d.hidden = !d.hidden;
   });
-  document.querySelector("#dlBtn").addEventListener("click", () => {
-    const mine = loadResults().filter((r) => r.participant === getParticipant());
-    const blob = new Blob([buildCsv(mine)], { type: "text/csv" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `asteroid-study-${getParticipant()}-${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(a.href);
-  });
+  document.querySelector("#dlBtn").addEventListener("click", downloadMine);
+}
+
+function downloadMine() {
+  const mine = loadResults().filter((r) => r.participant === getParticipant());
+  const blob = new Blob([buildCsv(mine)], { type: "text/csv" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `asteroid-study-${getParticipant()}-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(a.href);
 }
 
 function route() {
