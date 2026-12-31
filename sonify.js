@@ -3,11 +3,12 @@
  * The score engine is a port of web/static/hunt.js (itself a port of
  * scripts/exp_hunt_score.py). Geometry, the min-over-frames rule, the
  * consistency penalty, the zero-velocity veto, the concentration factor, the
- * two-stage nominate-then-verify roam, the audio mapping and FLOOR_MIN are
+ * two-stage nominate-then-verify roam and FLOOR_MIN are
  * carried over unchanged, because changing them would mean the study is not
  * measuring the method it claims to.
  *
- * ONE deliberate difference: units. hunt.js works in arcsec/day on real
+ * Method B search uses a quieter, steady tone below FLOOR_MIN in this pilot.
+ * Geometry difference: units. hunt.js works in arcsec/day on real
  * timestamped exposures. These synthetic tests have no cadence, so velocity
  * is searched in PIXELS PER FRAME with T = [0,1,2,3]. The maths is identical;
  * only the axis labels change.
@@ -298,7 +299,7 @@
     return { score: Math.max(0, sum / (n * this.SIG[k])), conc: 0 };
   };
 
-  /* ---- audio: mapping copied from hunt.js audioLoop() ------------------ */
+  /* ---- audio: original mapping plus optional graduated search cue ---- */
   function Audio() {
     this.ac = null; this.osc = null; this.gain = null; this.cur = 0;
   }
@@ -314,15 +315,19 @@
     this.gain.connect(this.ac.destination);
     this.osc.start();
   };
-  Audio.prototype.update = function (score, conc) {
+  Audio.prototype.update = function (score, conc, graduatedSearch = false) {
     if (!this.ac) return;
     const a = 1 - Math.exp(-score / S_REF);
     this.cur += (a - this.cur) * 0.2;
     const t = this.ac.currentTime;
     const pulseRate = 2 + 12 * Math.min(1, conc / 0.5);
     const pulse = 0.65 + 0.35 * Math.sin(t * pulseRate * 6.28);
-    this.gain.gain.setTargetAtTime(
-      this.cur * 0.5 * (this.cur > 0.04 ? pulse : 1), t, 0.03);
+    // Only Method B search uses the current detection score to decide when to pulse.
+    // Pitch still follows signal strength. Web Audio smooths volume changes over 30 ms.
+    const modulation = graduatedSearch
+      ? (score >= FLOOR_MIN ? pulse : 0.25)
+      : (this.cur > 0.04 ? pulse : 1);
+    this.gain.gain.setTargetAtTime(this.cur * 0.5 * modulation, t, 0.03);
     this.osc.frequency.setTargetAtTime(220 + this.cur * 660, t, 0.03);
   };
   Audio.prototype.stop = function () {

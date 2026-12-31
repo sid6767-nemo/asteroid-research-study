@@ -1280,3 +1280,5 @@ a { color: inherit; }
 .info-dialog li { margin-bottom: 5px; }
 .info-dialog b { color: var(--text); }
 .info-dialog .info-paused { color: var(--muted); font-size: .8rem; }
+
+.header-meta[hidden], .site-footer[hidden] { display: none; }

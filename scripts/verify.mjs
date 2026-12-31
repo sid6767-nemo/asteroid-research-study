@@ -1,10 +1,11 @@
 import { access, readFile } from "node:fs/promises";
 
-const required = ["index.html", "styles.css", "app.js"];
+const assets = ["styles.css", "guided.css", "sonify.js", "hunt.js", "listen.js", "guided.js", "app.js"];
+const required = ["index.html", ...assets];
 await Promise.all(required.map((file) => access(file)));
 
 const html = await readFile("index.html", "utf8");
-for (const asset of ["styles.css", "app.js"]) {
+for (const asset of assets) {
   if (!html.includes(asset)) throw new Error(`index.html does not reference ${asset}`);
 }
 

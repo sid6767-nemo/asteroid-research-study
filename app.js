@@ -108,14 +108,24 @@ const GROUPS = [
   { slug: "student", label: "Student (astronomy or physics)" },
   { slug: "astronomer", label: "Astronomer / astrophysicist" },
 ];
-const lsGet = (k) => { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } };
-const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+function storageKey(k) {
+  return IDENTITY_KEYS.includes(k) && isResearcher() ? "research." + k : k;
+}
+const lsGet = (k) => { try { return localStorage.getItem(storageKey(k)) || ""; } catch (e) { return ""; } };
+const lsSet = (k, v) => { try { localStorage.setItem(storageKey(k), v); } catch (e) {} };
 const getGroup = () => lsGet("adl.group");
 const getFlag = (k) => (lsGet(k) === "1" ? "yes" : "no");
 // The number is assigned by the server when the person saves their info
 // (participant1, participant2...). Nobody types or even sees it, so two people
 // cannot pick the same one by mistake.
-const getParticipant = () => lsGet("adl.pid");
+// Existing participants finish the version they started. New runs use
+// a local draft until the participant explicitly submits the final form.
+const DRAFT_ID = "adl.guided.session";
+const DRAFT_ROWS = "adl.guided.results";
+const SUBMITTED = "adl.guided.done";
+const guidedMode = () => !isResearcher() && (!lsGet("adl.pid") || lsGet("adl.pid") === lsGet(SUBMITTED));
+const isDraft = () => guidedMode() && !lsGet("adl.pid");
+const getParticipant = () => isDraft() ? lsGet(DRAFT_ID) : lsGet("adl.pid");
 const groupLabelOf = (g) => (GROUPS.find((x) => x.slug === g) || {}).label || "";
 
 // Hand the laptop to the next person: forget who this was, keep their results
@@ -123,7 +133,11 @@ const groupLabelOf = (g) => (GROUPS.find((x) => x.slug === g) || {}).label || ""
 const IDENTITY_KEYS = ["adl.name", "adl.pid", "adl.group", "adl.pnum", "adl.vis", "adl.hear", "adl.audio"];
 function nextPerson() {
   leavingOnPurpose = true;
-  IDENTITY_KEYS.forEach((k) => { try { localStorage.removeItem(k); } catch (e) {} });
+  if (!isResearcher()) {
+    [DRAFT_ID, DRAFT_ROWS, SUBMITTED, "adl.guided.pending", "adl.claim." + lsGet(DRAFT_ID),
+     "adl.trained", "adl.trained.sid", "adl.trained.conventional"].forEach(k => localStorage.removeItem(k));
+  }
+  IDENTITY_KEYS.forEach((k) => { try { localStorage.removeItem(storageKey(k)); } catch (e) {} });
   location.hash = "#/";
   location.reload();
 }
@@ -138,8 +152,14 @@ function getBrowserId() {
   }
   return id;
 }
-const loadResults = () => { try { return JSON.parse(localStorage.getItem(STORE_KEY) || "[]"); } catch (e) { return []; } };
+const loadResults = (key = STORE_KEY) => { try { return JSON.parse(localStorage.getItem(key) || "[]"); } catch (e) { return []; } };
 function saveResult(row) {
+  if (isDraft()) {
+    const draft = loadResults(DRAFT_ROWS);
+    draft.push(row);
+    localStorage.setItem(DRAFT_ROWS, JSON.stringify(draft));
+    return;
+  }
   const all = loadResults();
   all.push({ ...row, name: lsGet("adl.name"), browser_id: getBrowserId() });
   try { localStorage.setItem(STORE_KEY, JSON.stringify(all)); } catch (e) {}
@@ -174,7 +194,14 @@ function countCandidates(points) {
 
 const getDirty = () => { try { return JSON.parse(localStorage.getItem("adl.dirty") || "[]"); } catch (e) { return []; } };
 const setDirty = (a) => lsSet("adl.dirty", JSON.stringify(a));
-async function flushSync() {
+let syncInProgress;
+function flushSync() {
+  // A second save while an upload is running must still send the latest rows.
+  if (syncInProgress) return syncInProgress.then(flushSync);
+  syncInProgress = sendQueued().finally(() => { syncInProgress = null; });
+  return syncInProgress;
+}
+async function sendQueued() {
   const dirty = getDirty();
   if (!dirty.length) return true;
   const left = [];
@@ -182,27 +209,24 @@ async function flushSync() {
     const [participant, method] = key.split("|");
     const rows = loadResults().filter((r) => r.participant === participant && r.method === method);
     try {
-      const res = await fetch("/api/submit", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ participant, method, rows }),
-      });
-      if (!res.ok) left.push(key);
+      const result = await postStudy("/api/submit", { participant, method, rows });
+      if (!result.ok || result.rows !== rows.length) left.push(key);
     } catch (e) { left.push(key); }
   }
-  setDirty(left);
+  setDirty([...new Set([...left, ...getDirty().filter(key => !dirty.includes(key))])]);
   return left.length === 0;
 }
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 const isResearcher = () => { try { return localStorage.getItem("adl.researcher") === "1"; } catch (e) { return false; } };
 const setResearcher = (on) => { try { localStorage.setItem("adl.researcher", on ? "1" : "0"); } catch (e) {} };
-const getAudio = () => { try { return localStorage.getItem("adl.audio") || ""; } catch (e) { return ""; } };
-const setAudio = (v) => { try { localStorage.setItem("adl.audio", v); } catch (e) {} };
+const getAudio = () => { return lsGet("adl.audio"); };
+const setAudio = (v) => { lsSet("adl.audio", v); };
 
 // The latest saved row per test for this participant and method.
 function doneTests(slug) {
   const pid = getParticipant(), m = new Map();
-  loadResults().forEach((r) => { if (r.method === slug && r.participant === pid) m.set(r.test, r); });
+  loadResults(isDraft() ? DRAFT_ROWS : STORE_KEY).forEach((r) => { if (r.method === slug && r.participant === pid) m.set(r.test, r); });
   return m;
 }
 function nextTestFor(slug) {
@@ -256,6 +280,9 @@ const app = document.querySelector("#app");
 // Stop anything still running from the previous screen. Without this, leaving
 // a listening test for the home page left the tone playing.
 function teardown() {
+  state.disposeHunt?.();
+  state.disposeHunt = null;
+  state.inputBlocked = state.soundUpdate = state.soundBlocked = state.practiceTarget = null;
   if (state.timer) { clearInterval(state.timer); state.timer = null; }
   if (state.raf) { cancelAnimationFrame(state.raf); state.raf = null; }
   if (state.audio) { state.audio.stop(); state.audio = null; }
@@ -921,60 +948,8 @@ function bindWorkspace(slug, testIndex) {
     timerMinutes.disabled = true;
 
     const truth = await loadTruth();
-    const rec = truth.tests.find(
-      (t) => t.method === slug && t.test === testIndex);
-
-    // A mark counts if it lands near an asteroid in ANY frame: participants
-    // may well mark the position they saw it in, not the one on screen now.
-    // Each asteroid is credited once. A second mark on one already found is a
-    // duplicate: not a false positive, and not an extra detection.
-    const asteroids = rec.asteroids.map((a) => ({ ...a, found: false }));
-    let duplicates = 0;
-
-    state.markers.forEach((mk) => {
-      const px = mk.nx * FIELD_PX;
-      const py = mk.ny * FIELD_PX;
-      let best = null, bestDist = Infinity;
-      asteroids.forEach((a) => {
-        const d = Math.min(...a.path.map(([x, y]) => Math.hypot(px - x, py - y)));
-        if (d <= MATCH_RADIUS_PX && d < bestDist) { best = a; bestDist = d; }
-      });
-      if (!best) { mk.verdict = "fp"; return; }
-      mk.verdict = "hit";
-      if (best.found) duplicates += 1; else best.found = true;
-    });
-
-    const present = asteroids.length;
-    const found = asteroids.filter((a) => a.found).length;
-    const falseMarks = state.markers.filter((m) => m.verdict === "fp");
-    const falsePositives = countCandidates(falseMarks.map((m) => [m.nx * FIELD_PX, m.ny * FIELD_PX]));
-
-    saveResult({
-      timestamp: new Date().toISOString(),
-      participant: getParticipant(),
-      group: getGroup(),
-      vision_impaired: getFlag("adl.vis"),
-      hearing_difficulty: getFlag("adl.hear"),
-      method: slug,
-      test: testIndex,
-      asteroids_present: present,
-      found,
-      false_positives: falsePositives,
-      false_alarm_marks: falseMarks.length,
-      duplicate_marks: duplicates,
-      marks_total: state.markers.length,
-      refused_presses: state.refused || 0,
-      time_limit_s: state.limit,
-      time_used_s: state.timerStarted ? state.limit - state.remaining : "",
-      ended_by: reason,
-      per_asteroid: asteroids.map((a) => `${a.id}:${a.snr_per_frame}:${a.tier}:${a.found ? 1 : 0}`).join("|"),
-      audio_device: getAudio(),
-      marks_json: JSON.stringify(state.markers.map((m) => ({
-        x: +(m.nx * FIELD_PX).toFixed(1), y: +(m.ny * FIELD_PX).toFixed(1), f: m.frame,
-        s: m.score === undefined ? null : +m.score.toFixed(2), v: m.verdict,
-        track: m.track ? m.track.map((p) => [+p[0].toFixed(1), +p[1].toFixed(1)]) : undefined,
-      }))),
-    });
+    const { rec, asteroids, present, found, falsePositives, duplicates } =
+      scoreTrial(truth, slug, testIndex, reason);
 
     if (isResearcher()) {
       refreshFrameButtons();
@@ -1063,6 +1038,65 @@ function bindWorkspace(slug, testIndex) {
 
   if (AUDIO_METHODS[slug]) setupAudio(slug, testIndex, stage, redrawMarkers, () => frame, stepFrame);
   if (slug === "blink") setupBlink(() => frame, stepFrame);
+}
+
+function scoreTrial(truth, slug, testIndex, reason) {
+  const rec = truth.tests.find(
+    (t) => t.method === slug && t.test === testIndex);
+
+  // A mark counts if it lands near an asteroid in ANY frame: participants
+  // may well mark the position they saw it in, not the one on screen now.
+  // Each asteroid is credited once. A second mark on one already found is a
+  // duplicate: not a false positive, and not an extra detection.
+  const asteroids = rec.asteroids.map((a) => ({ ...a, found: false }));
+  let duplicates = 0;
+
+  state.markers.forEach((mk) => {
+    const px = mk.nx * FIELD_PX;
+    const py = mk.ny * FIELD_PX;
+    let best = null, bestDist = Infinity;
+    asteroids.forEach((a) => {
+      const d = Math.min(...a.path.map(([x, y]) => Math.hypot(px - x, py - y)));
+      if (d <= MATCH_RADIUS_PX && d < bestDist) { best = a; bestDist = d; }
+    });
+    if (!best) { mk.verdict = "fp"; return; }
+    mk.verdict = "hit";
+    if (best.found) duplicates += 1; else best.found = true;
+  });
+
+  const present = asteroids.length;
+  const found = asteroids.filter((a) => a.found).length;
+  const falseMarks = state.markers.filter((m) => m.verdict === "fp");
+  const falsePositives = countCandidates(falseMarks.map((m) => [m.nx * FIELD_PX, m.ny * FIELD_PX]));
+
+  saveResult({
+    timestamp: new Date().toISOString(),
+    participant: getParticipant(),
+    group: getGroup(),
+    vision_impaired: getFlag("adl.vis"),
+    hearing_difficulty: getFlag("adl.hear"),
+    method: slug,
+    test: testIndex,
+    asteroids_present: present,
+    found,
+    false_positives: falsePositives,
+    false_alarm_marks: falseMarks.length,
+    duplicate_marks: duplicates,
+    marks_total: state.markers.length,
+    refused_presses: state.refused || 0,
+    time_limit_s: state.limit,
+    time_used_s: state.timerStarted ? state.limit - state.remaining : "",
+    ended_by: reason,
+    per_asteroid: asteroids.map((a) => `${a.id}:${a.snr_per_frame}:${a.tier}:${a.found ? 1 : 0}`).join("|"),
+    audio_device: getAudio(),
+    marks_json: JSON.stringify(state.markers.map((m) => ({
+      x: +(m.nx * FIELD_PX).toFixed(1), y: +(m.ny * FIELD_PX).toFixed(1), f: m.frame,
+      s: m.score === undefined ? null : +m.score.toFixed(2), v: m.verdict,
+      track: m.track ? m.track.map((p) => [+p[0].toFixed(1), +p[1].toFixed(1)]) : undefined,
+    }))),
+  });
+
+  return { rec, asteroids, present, found, falsePositives, duplicates };
 }
 
 /* ---------------------------------------------------------------- blink --
@@ -1510,7 +1544,7 @@ function requiredMethods() {
 }
 const pendingMethods = () => requiredMethods().filter((sl) => doneTests(sl).size < N_TESTS);
 // Started, but not finished everything.
-const partway = () => !isResearcher() && !!getParticipant() && pendingMethods().length > 0
+const partway = () => !isResearcher() && !!getParticipant() && (isDraft() || pendingMethods().length > 0)
   && HUMAN_METHODS.some((sl) => doneTests(sl).size > 0);
 const nextHref = () => { const sl = pendingMethods()[0]; return `#/method/${sl}/test/${nextTestFor(sl) || 1}`; };
 
@@ -1541,7 +1575,7 @@ function methodsNudge() {
 // The read-only results page. Locked until the participant has finished all three
 // methods, so seeing "best method so far" cannot influence their own answers.
 function unlockedDatabase() {
-  return isResearcher() || pendingMethods().length === 0;
+  return isResearcher() || (!isDraft() && pendingMethods().length === 0);
 }
 
 async function renderDatabase() {
@@ -1717,8 +1751,8 @@ function renderSummary(slug) {
   document.querySelector("#dlBtn").addEventListener("click", downloadMine);
 }
 
-function downloadMine() {
-  const mine = loadResults().filter((r) => r.participant === getParticipant());
+function downloadMine(backup) {
+  const mine = Array.isArray(backup) ? backup : loadResults().filter((r) => r.participant === getParticipant());
   const blob = new Blob([buildCsv(mine)], { type: "text/csv" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
@@ -1728,6 +1762,7 @@ function downloadMine() {
 }
 
 function route() {
+  if (sending) return;
   const hash = location.hash;
   if (hash === "#/researcher" || hash === "#/researcher-off") {
     setResearcher(hash === "#/researcher");
@@ -1737,12 +1772,21 @@ function route() {
   const match = hash.match(/^#\/method\/([a-z-]+)(?:\/test\/([1-8]))?$/);
   const sum = hash.match(/^#\/summary\/([a-z-]+)$/);
   teardown();
+  const guided = guidedMode();
+  const report = hash === "#/database" || (sum && !isDraft());
+  document.querySelector("#guided-css").disabled = !guided || !!report;
+  document.querySelector(".header-meta").hidden = guided;
+  document.querySelector(".site-footer").hidden = guided;
+  if (guided && !report) {
+    routeGuided(hash);
+    return;
+  }
   if ((match || sum) && !getParticipant() && !isResearcher()) {
     // every saved row needs an owner, so no ID means no tests
     state.afterId = hash;
     renderHome("Please save your info first, then choose a method.");
   } else if (hash === "#/database") renderDatabase();
-  else if (hash === "#/results") renderResults();
+  else if (hash === "#/results" && isResearcher()) renderResults();
   else if (sum) renderSummary(sum[1]);
   else if (match) renderWorkspace(match[1], match[2] || 1);
   else renderHome();
@@ -1755,6 +1799,17 @@ function route() {
 // as a stranger on their own device: the form came back and their results page
 // stayed locked. Only migrates an old ID that actually has results here.
 (function migrateLegacyId() {
+  // Earlier researcher runs used a reserved group-zero ID on this device.
+  let priorId;
+  try { priorId = localStorage.getItem("adl.pid"); } catch { return; }
+  if (/^(participant|amateur|student|astronomer)0$/.test(priorId)) {
+    for (const key of IDENTITY_KEYS) {
+      const old = localStorage.getItem(key);
+      if (old !== null) localStorage.setItem("research." + key, old);
+      localStorage.removeItem(key);
+    }
+  }
+  if (lsGet(DRAFT_ID)) return;
   const g = lsGet("adl.group"), n = lsGet("adl.pnum");
   if (lsGet("adl.pid") || !g || !/^[0-9]{1,3}$/.test(n)) return;
   const old = `${g}${n}`;
@@ -1764,7 +1819,10 @@ function route() {
 window.addEventListener("hashchange", route);
 document.addEventListener("click", (e) => {
   if (!e.target.closest(".next-person")) return;
-  if (confirm("Finish for this person? Their results are already saved. The next person starts fresh.")) nextPerson();
+  const message = isDraft()
+    ? "Start a new participant? This will discard unfinished tests that have not been submitted."
+    : "Finish for this person? Their results are already saved. The next person starts fresh.";
+  if (confirm(message)) nextPerson();
 });
 window.addEventListener("resize", () => {
   const canvas = document.querySelector("#starField");
